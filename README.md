@@ -20,19 +20,19 @@ Client Android TV pour Twitch, avec filtrage local des marqueurs publicitaires S
 - **Fallback VaFT** `v1.0.16` : si `stitched-ad` survit au stripping (nouveau format), tentative flux propre `GQL PlaybackAccessToken embed` → `usher v2` → variante (5s timeout, repli stripping) (`VaftFallback`, dormant tant que `lastCut>0`)
 - **Build reproductible** : ZIP canonisé (horodatage + ordre), `SELFTEST 31/31`, `check-release.sh` 4/4
 
-## Nouveautés v1.0.28 — 25 octobre 2026
+## Nouveautés v1.0.29 — 9 novembre 2026
 
-- **Le retour dans le lecteur ne masque plus la saisie.** Sur téléphone, un appui sur RETOUR dans le lecteur ne cache plus la barre « Envoyer un message » ; le lecteur reste ouvert, le chat reste visible, et le champ garde son brouillon quand il est focalisé. Un second RETOUR sort du lecteur vers la chaîne d'origine.
-- **Derrière ce correctif, deux causes distinctes.** Le garde `onKeyDown` donnait la touche à la branche TV sur téléphone (donc `setVisibility(8)` sur la saisie, consommation de la touche, plus de journal « RETOUR »), et le champ avait un `OnKeyListener` amont qui vidait le brouillon puis appelait `K1(false)` sans garde — plantage `NullPointerException` quand le lecteur n'est pas ouvert. Les deux sont corrigés sur le bytecode livré : la touche revient à `onKeyDown` téléphone (et nulle part ailleurs), et `K1` n'est plus atteint sur RETOUR.
-- **Preuves hors appareil** : `test_smali_branches.py` **84/84** verrous (dont les deux sommets `if-eqz v0, :twouich_back_phone` dans `onKeyDown` — inverse du bon sens — et les branches `if-eqz v1, :invoke` / `if-eqz v0, :invoke` dans `twouichPhoneBack` — inverse de la porte dérobée), le sélecteur de méthode de retour `twouichPhoneBack` présent dans le dex livré, et l'invariant « source unique TV » : le patch n'écrit jamais `OnKeyListener` sur `SendMessageWindow` (appui de test : substituer un garde `if-nez` sur la méthode montée fausse le test).
-- **Validé sur BlueStacks (v1.0.28, `install -r`)**. Clavier ouvert, champ focalisé : journal `RETOUR : clavier ferme, barre de saisie conservee`, clavier refermé, `topResumedActivity` reste `PlayerActivity`, `SendMessageWindow [0,1184][720,1280]` et champ `[12,1198][558,1265]` inchangés, texte `brouillonRETOUR` conservé, **0 FATAL**. Sans clavier : `RETOUR : rendu a la chaine d'origine (touche non consommee)` et sortie du lecteur vers `MainActivity`. Réouverture de la chaîne : barre de nouveau présente avec son texte d'invite. `ALLOW_UPDATE_JSON_LAG=1 python patch/tests/test_apk.py` → **livrable conforme**.
+- **Vidéo portrait revenue au 16:9 pleine largeur.** L'essai « au moins la moitié de l'écran » (minimum de 1 356 px avec `resize_mode="zoom"`) agrandissait l'image ~2× et recadrait la moitié des côtés : rendu cassé. Le minimum et le zoom sont retirés ; la vidéo reprend la hauteur calculée depuis la largeur, image entière, sans bandes ni recadrage. Mesure sur le Poco : `ExoPlayer [0,130][1220,816]` = 686 px, chat `[0,842][1220,2452]`, Options `[1057,2478][1213,2634]`.
+- **PiP masqué par défaut**, toujours accessible par le bouton Options (`⋮`) ; un second appui le masque à nouveau. Vérifié sur l'appareil : absent du dump par défaut, visible après Options.
+- **Lecture maintenue écran éteint et au retour au bureau.** Le garde `onStop()` ne démonte plus les lecteurs quand l'activité ne se termine pas et ne change pas de configuration (`if-eqz` sur `isFinishing` puis `isChangingConfigurations`). Mesures : HOME → journal `lecture maintenue (ecran eteint ou bureau)`, `state=PLAYING`, service `PlayerKeepAlive` au premier plan `mediaPlayback`, aucun `setStreamEndDone` ; écran éteint → `AudioTrack state:started`, playlist filtrée toutes les 2 s.
+- **Tests** : `test_smali_branches.py` **90/90**, `check_phone_geometry.py` OK, `test_apk.py` → **livrable conforme**. Mode TV intact.
 
 ## Installation
 
-Télécharger [`Twouich_v1.0.28.apk`](https://github.com/Endymi0n74/Twouich/releases/download/v1.0.28/Twouich_v1.0.28.apk) depuis la release publiée.
+Télécharger [`Twouich_v1.0.29.apk`](https://github.com/Endymi0n74/Twouich/releases/download/v1.0.29/Twouich_v1.0.29.apk) depuis la release publiée.
 
 ```bash
-adb install -r Twouich_v1.0.28.apk
+adb install -r Twouich_v1.0.29.apk
 ```
 
 

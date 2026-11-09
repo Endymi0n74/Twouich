@@ -1,5 +1,14 @@
 # Journal des modifications — Twouich
 
+## v1.0.29 — 9 novembre 2026
+
+> **Publié le 9 novembre 2026** (`versionCode 176`) : correctif du lecteur téléphone. APK publié : 11 323 517 o, SHA-256 `27f13bee1cb1c0457a86201f4c47491e4da9fc392e745c70099eafd76d706936`.
+
+- **Vidéo portrait revenue au 16:9 pleine largeur.** L'essai « au moins la moitié de l'écran » (minimum de 1 356 px avec `resize_mode="zoom"`) agrandissait l'image ~2× et recadrait la moitié des côtés : rendu cassé. Le minimum et le zoom sont retirés ; la vidéo reprend la hauteur calculée depuis la largeur, image entière, sans bandes ni recadrage. Mesure sur le Poco : `ExoPlayer [0,130][1220,816]` = 686 px, chat `[0,842][1220,2452]`, Options `[1057,2478][1213,2634]`.
+- **PiP masqué par défaut**, toujours accessible par le bouton Options (`⋮`) ; un second appui le masque à nouveau. Vérifié sur l'appareil : absent du dump par défaut, visible après Options.
+- **Lecture maintenue écran éteint et au retour au bureau.** Le garde `onStop()` ne démonte plus les lecteurs quand l'activité ne se termine pas et ne change pas de configuration (`if-eqz` sur `isFinishing` puis `isChangingConfigurations`). Mesures : HOME → journal `lecture maintenue (ecran eteint ou bureau)`, `state=PLAYING`, service `PlayerKeepAlive` au premier plan `mediaPlayback`, aucun `setStreamEndDone` ; écran éteint → `AudioTrack state:started`, playlist filtrée toutes les 2 s.
+- **Tests** : `test_smali_branches.py` **90/90**, `check_phone_geometry.py` OK, `test_apk.py` → **livrable conforme**. Mode TV intact.
+
 ## v1.0.28 — 25 octobre 2026
 
 > **Publié le 25 octobre 2026** (`versionCode 175`) : tag `v1.0.28`, release avec l'APK et `changelog.html`, `update.json` poussée après la publication. APK publié : 11 323 517 o, SHA-256 `62323f5b43caeca3f91a0677b1f44ab49d94e93bdf3e9bf0b3aeeff0f2e1571f`. Ce correctif porte sur le retour dans le lecteur téléphone ; c'est la version appuyée sans les points.

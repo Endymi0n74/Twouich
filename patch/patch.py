@@ -71,7 +71,9 @@ PHONE_GEO_COMPOSER_HEIGHT = (
 )
 PHONE_GEO_COMPOSER_HEIGHT_LANDSCAPE = PHONE_GEO_COMPOSER_HEIGHT.replace(
     ":phone_composer_height_ready", ":phone_landscape_composer_height_ready")
-PHONE_GEO_CLAMPED_TAIL = (
+# Forme livree jusqu'a la v1.0.28 (aucun minimum de hauteur pour la video) :
+# uniquement pour migrer un arbre deja patche.
+PHONE_GEO_NO_HALF_CLAMPED_TAIL = (
     PHONE_GEO_COMPOSER_HEIGHT
     + "    sub-int v7, v9, v11\n"
     "    if-lt v10, v7, :twouich_phone_video_fits\n"
@@ -80,7 +82,43 @@ PHONE_GEO_CLAMPED_TAIL = (
     "    sub-int v7, v9, v10\n"
     "    sub-int/2addr v7, v11\n"
 )
+PHONE_GEO_NO_HALF_TAIL = PHONE_GEO_NO_HALF_CLAMPED_TAIL + PHONE_GEO_ROOM_BLOCK
+# La video garde le 16:9 calcule depuis la largeur (environ un quart de la
+# hauteur sur un telephone 20:9) : aucun agrandissement, aucun recadrage.
+# Mesure du 08/11 : imposer la moitie de l'ecran avec `resize_mode="zoom"`
+# agrandissait l'image ~2x et rognait la moitie des cotes — rendu casse.
+PHONE_GEO_CLAMPED_TAIL = PHONE_GEO_NO_HALF_CLAMPED_TAIL
 PHONE_GEO_TAIL = PHONE_GEO_CLAMPED_TAIL + PHONE_GEO_ROOM_BLOCK
+# Formes de travail des 07-08/11 (minimum de moitie d'ecran, en zoom), jamais
+# publiees : uniquement pour reparer un arbre deja patche. Deux polarites et
+# deux references (ecran physique, zone utile) ont ete essayees.
+PHONE_GEO_HALF_CLAMPED_TAIL = (
+    PHONE_GEO_COMPOSER_HEIGHT
+    + "    iget v3, v7, Landroid/util/DisplayMetrics;->heightPixels:I\n"
+    "    div-int/lit8 v3, v3, 0x2\n"
+    "    if-ge v10, v3, :twouich_phone_video_half\n"
+    "    move v10, v3\n"
+    "    :twouich_phone_video_half\n"
+    "    sub-int v7, v9, v11\n"
+    "    if-lt v10, v7, :twouich_phone_video_fits\n"
+    "    move v10, v7\n"
+    "    :twouich_phone_video_fits\n"
+    "    sub-int v7, v9, v10\n"
+    "    sub-int/2addr v7, v11\n"
+)
+PHONE_GEO_HALF_TAIL = PHONE_GEO_HALF_CLAMPED_TAIL + PHONE_GEO_ROOM_BLOCK
+PHONE_GEO_HALF_USABLE_CLAMPED_TAIL = PHONE_GEO_HALF_CLAMPED_TAIL.replace(
+    "    iget v3, v7, Landroid/util/DisplayMetrics;->heightPixels:I\n"
+    "    div-int/lit8 v3, v3, 0x2\n",
+    "    const/4 v3, 0x2\n"
+    "    div-int v3, v9, v3\n",
+)
+PHONE_GEO_HALF_USABLE_TAIL = PHONE_GEO_HALF_USABLE_CLAMPED_TAIL + PHONE_GEO_ROOM_BLOCK
+PHONE_GEO_HALF_LT_CLAMPED_TAIL = PHONE_GEO_HALF_USABLE_CLAMPED_TAIL.replace(
+    "if-ge v10, v3, :twouich_phone_video_half",
+    "if-lt v10, v3, :twouich_phone_video_half",
+)
+PHONE_GEO_HALF_LT_TAIL = PHONE_GEO_HALF_LT_CLAMPED_TAIL + PHONE_GEO_ROOM_BLOCK
 # Variante à hauteur de saisie fixe : uniquement pour migrer un arbre déjà patché.
 PHONE_GEO_PREVIOUS_CLAMPED_TAIL = (
     "    const/16 v11, 0x70\n"
@@ -175,14 +213,15 @@ PHONE_PIP_RESTORE_TRACE = (
 # revenait tout seul alors que l'état (twouichChatHidden) disait toujours
 # « replié » (mesuré le 21/09). Le garde est réapposé aux arbres déjà patchés
 # par la même mécanique que PHONE_PIP_GUARD : une seule source de texte.
-# Ecran eteint : la lecture continue. onStop() demonte les deux instances
-# ExoPlayer (`w2()`/`R1()`, `x2()`/`R1()`) puis `o3()` — et c'est ce demontage
-# qui coupait le direct des que l'ecran s'eteignait (« si je mets le telephone
-# en veille je veux que le stream continue », 21/09). Mesure du 21/09 sur le
-# telephone, service de premier plan `mediaPlayback` actif : `disconnectFromSurface`
-# (decodeur video) et `setStreamEndDone` (AudioTrack) a la seconde meme de
-# l'extinction — proteger le seul `o3()` ne suffisait pas. Le garde enveloppe
-# donc tout le demontage, et `invoke-super` reste appele dans tous les cas.
+# Ecran eteint et retour au bureau : la lecture continue. onStop() demonte les
+# deux instances ExoPlayer (`w2()`/`R1()`, `x2()`/`R1()`) puis `o3()` — et ce
+# demontage coupait le direct des que l'ecran s'eteignait (« si je mets le
+# telephone en veille je veux que le stream continue », 21/09) ou qu'on revenait
+# au bureau. Mesure du 21/09 sur le telephone, service de premier plan
+# `mediaPlayback` actif : `disconnectFromSurface` (decodeur video) et
+# `setStreamEndDone` (AudioTrack) a la seconde meme de l'extinction — proteger le
+# seul `o3()` ne suffisait pas. Le garde enveloppe donc tout le demontage, et
+# `invoke-super` reste appele dans tous les cas.
 
 def _smali_lines(*rows: str) -> str:
     """Assemble un bloc smali, une ligne par element.
@@ -233,9 +272,10 @@ PHONE_SCREEN_OFF_LEGACY = _smali_lines(
     "    :twouich_screen_off_stop",
 ) + PHONE_SCREEN_OFF_O3 + _smali_lines(PHONE_SCREEN_OFF_DONE)
 
-# Garde : on saute tout le demontage quand l'ecran N'EST PAS interactif.
-# Registres v0/v1 : ceux de la methode (`.locals 2`), morts a cet endroit.
-PHONE_SCREEN_OFF_GUARD = _smali_lines(
+# Garde livre jusqu'a la v1.0.28 : il ne sautait le demontage que si l'ecran
+# n'etait pas interactif. Conserve uniquement pour migrer un arbre deja patche
+# (HOME laissait encore le demontage couper la lecture).
+PHONE_SCREEN_OFF_PREVIOUS_GUARD = _smali_lines(
     "    # Ecran eteint : on NE demonte PAS les lecteurs, le telephone sert de",
     "    # lecteur de poche. Mesure du 21/09 : ce demontage coupe le decodeur",
     "    # (disconnectFromSurface) et l'AudioTrack (setStreamEndDone) a la",
@@ -251,8 +291,7 @@ PHONE_SCREEN_OFF_GUARD = _smali_lines(
     "    move-result v1",
     "    if-eqz v1, :twouich_screen_off_kept",
 )
-# Chemin « ecran eteint » : on trace et on rejoint la sortie, sans demonter.
-PHONE_SCREEN_OFF_KEPT = _smali_lines(
+PHONE_SCREEN_OFF_PREVIOUS_KEPT = _smali_lines(
     "    :twouich_screen_off_kept",
     "    const-string v0, \"Twouich\"",
     "    const-string v1, \"ecran eteint : lecture maintenue (demontage saute)\"",
@@ -260,14 +299,68 @@ PHONE_SCREEN_OFF_KEPT = _smali_lines(
     "Ljava/lang/String;Ljava/lang/String;)I",
 )
 
+# Garde : on saute TOUT le demontage quand l'activite ne quitte pas vraiment
+# (HOME, autre application, ecran eteint). On ne demonte que sur RETOUR/fin
+# (`isFinishing`) ou quand l'activite va etre recreee pour une configuration.
+# Registres v0/v1 : ceux de la methode (`.locals 2`), morts a cet endroit.
+PHONE_SCREEN_OFF_GUARD = _smali_lines(
+    "    # La lecture survit a l'ecran eteint ET au retour au bureau. onStop()",
+    "    # demonte les deux lecteurs (w2/R1, x2/R1) puis o3(), ce qui coupe le",
+    "    # decodeur (disconnectFromSurface) et l'AudioTrack (setStreamEndDone).",
+    "    # On ne demonte que si l'activite quitte vraiment (RETOUR, fin) ou va",
+    "    # etre recreee pour un changement de configuration ; sinon les lecteurs",
+    "    # restent en vie et le service de premier plan maintient le direct.",
+    "    invoke-virtual {p0}, Landroid/app/Activity;->isFinishing()Z",
+    "    move-result v1",
+    "    # Dalvik : `if-eqz` branche quand le booleen est FAUX.",
+    "    # isFinishing()==false -> verifier la configuration ; true -> demontage.",
+    "    if-eqz v1, :twouich_screen_off_not_finishing",
+    "    goto :twouich_screen_off_stop",
+    "    :twouich_screen_off_not_finishing",
+    "    invoke-virtual {p0}, Landroid/app/Activity;->isChangingConfigurations()Z",
+    "    move-result v1",
+    "    # false (pas de recreation) -> garder la lecture ; true -> demontage.",
+    "    if-eqz v1, :twouich_screen_off_kept",
+    "    :twouich_screen_off_stop",
+)
+# Chemin « lecture maintenue » : on trace et on rejoint la sortie, sans demonter.
+PHONE_SCREEN_OFF_KEPT = _smali_lines(
+    "    :twouich_screen_off_kept",
+    "    const-string v0, \"Twouich\"",
+    "    const-string v1, \"lecture maintenue (ecran eteint ou bureau)\"",
+    "    invoke-static {v0, v1}, Landroid/util/Log;->i(",
+    "Ljava/lang/String;Ljava/lang/String;)I",
+)
+# Forme de travail du 07/11 (polarite inversee, jamais publiee) : uniquement
+# pour migrer un arbre deja patche pendant la mise au point. Sans ce retrait,
+# l'ancien garde et le nouveau cohabitent : labels en double, build refuse.
+PHONE_SCREEN_OFF_INVERTED_GUARD = _smali_lines(
+    "    # La lecture survit a l'ecran eteint ET au retour au bureau. onStop()",
+    "    # demonte les deux lecteurs (w2/R1, x2/R1) puis o3(), ce qui coupe le",
+    "    # decodeur (disconnectFromSurface) et l'AudioTrack (setStreamEndDone).",
+    "    # On ne demonte que si l'activite quitte vraiment (RETOUR, fin) ou va",
+    "    # etre recreee pour un changement de configuration ; sinon les lecteurs",
+    "    # restent en vie et le service de premier plan maintient le direct.",
+    "    invoke-virtual {p0}, Landroid/app/Activity;->isFinishing()Z",
+    "    move-result v1",
+    "    if-nez v1, :twouich_screen_off_not_finishing",
+    "    goto :twouich_screen_off_stop",
+    "    :twouich_screen_off_not_finishing",
+    "    invoke-virtual {p0}, Landroid/app/Activity;->isChangingConfigurations()Z",
+    "    move-result v1",
+    "    if-nez v1, :twouich_screen_off_kept",
+    "    :twouich_screen_off_stop",
+)
+
 
 def _patch_screen_off_stop(text: str) -> tuple[str, bool]:
-    """Maintient la lecture quand l'ecran s'eteint (cf. PHONE_SCREEN_OFF_GUARD).
+    """Maintient la lecture a l'ecran eteint et au retour au bureau.
 
     Le garde enveloppe TOUT le demontage d'onStop() (w2/R1/x2/R1/o3) : la mesure
     du 21/09 a montre que proteger le seul o3() laissait le demontage couper le
-    decodeur video et l'AudioTrack a la seconde de l'extinction. `invoke-super`
-    reste appele dans tous les cas.
+    decodeur video et l'AudioTrack a la seconde de l'extinction. Le demontage
+    n'a lieu que sur RETOUR/fin ou recreation pour changement de configuration.
+    `invoke-super` reste appele dans tous les cas.
     """
     match = re.search(r"(?ms)^[.]method protected onStop[(][)]V.*?^[.]end method", text)
     if match is None:
@@ -276,7 +369,12 @@ def _patch_screen_off_stop(text: str) -> tuple[str, bool]:
     # Arbre deja patche : on remet le corps d'origine avant de reposer le garde.
     if PHONE_SCREEN_OFF_LEGACY in body:
         body = body.replace(PHONE_SCREEN_OFF_LEGACY, PHONE_SCREEN_OFF_O3, 1)
-    for injected in (PHONE_SCREEN_OFF_GUARD, PHONE_SCREEN_OFF_KEPT, PHONE_SCREEN_OFF_GOTO):
+    for injected in (PHONE_SCREEN_OFF_PREVIOUS_GUARD,
+                     PHONE_SCREEN_OFF_INVERTED_GUARD,
+                     PHONE_SCREEN_OFF_GUARD,
+                     PHONE_SCREEN_OFF_PREVIOUS_KEPT,
+                     PHONE_SCREEN_OFF_KEPT,
+                     PHONE_SCREEN_OFF_GOTO):
         if injected in body:
             body = body.replace(injected, "", 1)
     label = PHONE_SCREEN_OFF_DONE + PHONE_SCREEN_OFF_NL
@@ -2038,6 +2136,15 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
     install_tv_layout(decoded, here, "activity_player.xml")
 
     source = phone.read_text(encoding="utf-8")
+    # Cadre vidéo : on garde le mode « fit » d'origine (letterbox, image
+    # entière, aucun recadrage). Le minimum de moitié d'écran du 07/11 imposait
+    # `resize_mode="zoom"`, qui agrandissait l'image ~2x et rognait la moitié
+    # des côtés (mesure du 08/11) : on retire l'attribut d'un arbre déjà patché.
+    zoom_removed = False
+    if 'app:resize_mode="zoom"' in source:
+        source = source.replace(' app:resize_mode="zoom"', "", 1)
+        zoom_removed = True
+        log("smartphone : vidéo revenue au mode fit (sans recadrage)")
     marker = 'android:id="@id/ChatRecycleView"'
     if marker not in source:
         fail("ChatRecycleView absent du layout lecteur")
@@ -2070,6 +2177,11 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
         phone.write_text(rewritten, encoding="utf-8")
         log("smartphone : chat principal large, visible et ancré en bas")
         log("smartphone : champ de saisie affiché au-dessus du chat")
+    elif zoom_removed:
+        # Le chat était déjà au bon format : seule la sortie du zoom change.
+        # Sans cette écriture, la suppression restait en mémoire (mesure du
+        # 09/11 : le log annonçait le retour au fit, le fichier gardait zoom).
+        phone.write_text(rewritten, encoding="utf-8")
     else:
         log("déjà appliqué : layout lecteur smartphone")
 
@@ -2132,7 +2244,7 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
         log(f"lecteur : {tv_guard_count} garde(s) d'interface ramenee(s) au mode TV")
     player_text, screen_off_patched = _patch_screen_off_stop(player_text)
     if screen_off_patched:
-        log("veille : le demontage d'onStop() est saute quand l'ecran est eteint")
+        log("veille : demontage d'onStop() saute a l'ecran eteint et au bureau")
     player_text, phone_back_patched = _patch_phone_back(player_text)
     if phone_back_patched:
         log("lecteur : RETOUR ne retire plus la barre de saisie sur telephone")
@@ -2713,7 +2825,7 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
 
 
 .method public twouichPhoneToggleControls(Landroid/view/View;)V
-    .locals 2
+    .locals 3
     invoke-direct {p0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichTvInterface()Z
     move-result v0
     if-nez v0, :phone_toggle_controls_done
@@ -2729,6 +2841,13 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
     :phone_controls_hide
     const/16 v1, 0x8
     :phone_controls_visibility
+    invoke-virtual {v0, v1}, Landroid/view/View;->setVisibility(I)V
+    # Le bouton d'incrustation suit la grille : masqué par défaut dans le
+    # layout, il réapparaît avec les options du lecteur et se cache avec elles.
+    const-string v0, "twouich_phone_pip"
+    invoke-direct {p0, v0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichPhoneView(Ljava/lang/String;)Landroid/view/View;
+    move-result-object v0
+    if-eqz v0, :phone_toggle_controls_done
     invoke-virtual {v0, v1}, Landroid/view/View;->setVisibility(I)V
     :phone_toggle_controls_done
     return-void
@@ -2925,6 +3044,22 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
     # depuis la largeur sans plafond, puis empilement tenté en paysage faute de
     # place pour le chat.
     ).replace(
+        PHONE_GEO_HALF_TAIL, PHONE_GEO_TAIL,
+    ).replace(
+        PHONE_GEO_HALF_CLAMPED_TAIL, PHONE_GEO_TAIL,
+    ).replace(
+        PHONE_GEO_NO_HALF_TAIL, PHONE_GEO_TAIL,
+    ).replace(
+        PHONE_GEO_NO_HALF_CLAMPED_TAIL, PHONE_GEO_TAIL,
+    ).replace(
+        PHONE_GEO_HALF_LT_TAIL, PHONE_GEO_TAIL,
+    ).replace(
+        PHONE_GEO_HALF_LT_CLAMPED_TAIL, PHONE_GEO_TAIL,
+    ).replace(
+        PHONE_GEO_HALF_USABLE_TAIL, PHONE_GEO_TAIL,
+    ).replace(
+        PHONE_GEO_HALF_USABLE_CLAMPED_TAIL, PHONE_GEO_TAIL,
+    ).replace(
         PHONE_GEO_PREVIOUS_TAIL, PHONE_GEO_TAIL,
     ).replace(
         PHONE_GEO_PREVIOUS_CLAMPED_TAIL, PHONE_GEO_TAIL,
@@ -2932,8 +3067,6 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
         PHONE_GEO_CLAMPED_TAIL_OLD + PHONE_GEO_ROOM_BLOCK, PHONE_GEO_TAIL,
     ).replace(
         PHONE_GEO_CLAMPED_TAIL_OLD, PHONE_GEO_TAIL,
-    ).replace(
-        PHONE_GEO_CLAMPED_TAIL, PHONE_GEO_TAIL,
     ).replace(
         PHONE_GEO_OLD_TAIL, PHONE_GEO_TAIL,
     # Polarité des deux tests de place : ils ont déjà été écrits à l'envers une
@@ -3699,12 +3832,39 @@ def patch_smartphone_pip(decoded: pathlib.Path) -> None:
     if not phone.is_file():
         fail(f"layout lecteur absent : {phone}")
     source = phone.read_text(encoding="utf-8")
+    # Le bouton PiP est MASQUÉ par défaut : il ne doit pas flotter sur la vidéo
+    # en lecture normale. Le bouton Options du compositeur (twouichPhoneToggleControls)
+    # le fait réapparaître avec la grille de contrôles upstream.
     if "twouich_phone_pip" in source:
-        log("déjà appliqué : bouton picture-in-picture")
+        # Arbre déjà patché avant le masquage par défaut : réparer l'attribut
+        # sans reposer la vue.
+        tag = re.search(
+            r'<ImageButton android:id="@\+id/twouich_phone_pip"[^>]*/>',
+            source, re.DOTALL,
+        )
+        if tag is None:
+            fail("bouton picture-in-picture présent mais introuvable dans le layout")
+        if 'android:visibility="gone"' not in tag.group(0):
+            fixed = tag.group(0)
+            if "android:visibility=" in fixed:
+                fixed = re.sub(r'android:visibility="[^"]*"',
+                               'android:visibility="gone"', fixed, count=1)
+            else:
+                fixed = fixed.replace(
+                    'android:id="@+id/twouich_phone_pip"',
+                    'android:id="@+id/twouich_phone_pip"\n'
+                    '        android:visibility="gone"', 1,
+                )
+            source = source[:tag.start()] + fixed + source[tag.end():]
+            phone.write_text(source, encoding="utf-8")
+            log("smartphone : bouton picture-in-picture masqué par défaut (réparation)")
+        else:
+            log("déjà appliqué : bouton picture-in-picture")
         return
     anchor = ('(<ImageView android:id="@id/BackgroundCardImage"[^>]*/>\s*'
               '</com\.google\.android\.exoplayer2\.ui\.StyledPlayerView>)')
     button = ('\n    <ImageButton android:id="@+id/twouich_phone_pip"\n'
+              '        android:visibility="gone"\n'
               '        android:layout_width="48dp" android:layout_height="48dp"\n'
               '        android:layout_alignTop="@id/ExoPlayer" android:layout_alignEnd="@id/ExoPlayer"\n'
               '        android:layout_marginTop="8dp" android:layout_marginEnd="8dp"\n'
@@ -5413,14 +5573,28 @@ def main() -> int:
         fail("contrôle échoué : layout téléphone absent")
     source_player_end = player_src.find(".end method", source_player_start)
     layout_declaration = player_src[source_player_start:source_player_end]
-    for marker in (":twouich_phone_video_fits", ":twouich_phone_room", PHONE_GEO_TAIL):
+    for marker in (":twouich_phone_video_fits", ":twouich_phone_room",
+                   PHONE_GEO_TAIL):
         if marker not in layout_declaration:
             fail(f"contrôle échoué : géométrie du lecteur téléphone incomplète ({marker!r})")
         checks += 1
-    # Les deux formes fautives (sans plafond, puis sans test de place) sont des
-    # préfixes de la forme corrigée : les chercher dans une copie élaguée.
+    # Rendu d'origine : la video reste en 16:9 pleine largeur, sans minimum de
+    # moitie d'ecran ni agrandissement. Le zoom 2x recadrait la moitie des cotes
+    # (mesure du 08/11) : on refuse tout retour de ce bloc.
+    if ":twouich_phone_video_half" in layout_declaration:
+        fail("contrôle échoué : le minimum de moitié d'écran est revenu (rendu cassé)")
+    checks += 1
+    if 'app:resize_mode="zoom"' in phone_layout_text:
+        fail("contrôle échoué : le zoom vidéo est revenu (recadrage latéral)")
+    checks += 1
+    # Les formes fautives (sans plafond, sans minimum, puis minimum a polarite
+    # inversee) sont des prefixes de la forme corrigee : les chercher dans une
+    # copie elaguee.
     pruned = layout_declaration.replace(PHONE_GEO_TAIL, "")
-    for faulty in (PHONE_GEO_OLD_TAIL, PHONE_GEO_CLAMPED_TAIL):
+    for faulty in (PHONE_GEO_OLD_TAIL, PHONE_GEO_NO_HALF_CLAMPED_TAIL,
+                   PHONE_GEO_HALF_CLAMPED_TAIL, PHONE_GEO_HALF_TAIL,
+                   PHONE_GEO_HALF_USABLE_CLAMPED_TAIL,
+                   PHONE_GEO_HALF_LT_CLAMPED_TAIL):
         if faulty in pruned:
             fail("contrôle échoué : une géométrie fautive du lecteur est revenue")
         checks += 1

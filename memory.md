@@ -5,17 +5,17 @@
 - `cd D:/Codex/Twouich && bash patch/build.sh`
 - APK amont : `work/upstream/beta_144.apk` (SHA-256 `578da49bcab05b1bf0448bbf638f88af71ad7188052cd65c3319093ee5b151b0`)
 - APK de référence, par ordre de préférence : `patch/upstream/beta_144.apk` (**versionné dans le dépôt** — un clone construit hors ligne), puis `work/upstream/beta_144.apk`, puis le miroir de la release v1.0.25. Une seule empreinte pour les trois : `578da49bcab05b1bf0448bbf638f88af71ad7188052cd65c3319093ee5b151b0`
-- Sortie : `dist/Twouich_v1.0.26.apk` — 24/10 au soir, **sans les points** : 11 323 517 octets, SHA-256 `ae82fbacc1a72331cd03def99ad46e8dcacb6e2b7d3a35f95e8b1705a7705c80`, signé v1+v2+v3 (versionCode 173). Deux builds successifs du même arbre donnent la même empreinte, y compris après les corrections de `patch.py` de cette passe.
+- Sortie : `dist/Twouich_v1.0.29.apk` — 9/11, correctif du lecteur téléphone : 11 323 517 octets, SHA-256 `27f13bee1cb1c0457a86201f4c47491e4da9fc392e745c70099eafd76d706936`, signé v1+v2+v3 (versionCode 176). Deux builds successifs du même arbre donnent la même empreinte.
 - outils : `tools/apktool-3.0.3.jar`, `tools/uber-apk-signer.jar` (téléchargés par build.sh, ignorés par .gitignore)
 - clé : `keys/twouich.keystore`, alias `twouich-dev`, mot de passe dans `KEY_PASS` (jamais écrit, ignoré par .gitignore)
 
 ## Version courante
 
-- `v1.0.26` — versionCode 173 — 24 octobre 2026
-- release : https://github.com/Endymi0n74/Twouich/releases/tag/v1.0.26
-- APK publié : `Twouich_v1.0.26.apk`, 11 323 517 octets, SHA-256 `ae82fbacc1a72331cd03def99ad46e8dcacb6e2b7d3a35f95e8b1705a7705c80`
-- `update.json` pointe vers v1.0.26 (versionCode 173, `hasChangeLog: true`)
-- tags existants : `v1.0.26` et `v1.0.25` — le second est **conservé volontairement**, c'est la source du repli `BASELINE_URL` de `patch/build.sh` (un clone neuf n'a plus l'APK amont)
+- `v1.0.29` — versionCode 176 — 9 novembre 2026
+- release : https://github.com/Endymi0n74/Twouich/releases/tag/v1.0.29
+- APK publié : `Twouich_v1.0.29.apk`, 11 323 517 octets, SHA-256 `27f13bee1cb1c0457a86201f4c47491e4da9fc392e745c70099eafd76d706936`
+- `update.json` pointe vers v1.0.29 (versionCode 176, `hasChangeLog: true`)
+- tags existants : `v1.0.29`, `v1.0.28`, `v1.0.26` et `v1.0.25` — `v1.0.25` est **conservé volontairement**, c'est la source du repli `BASELINE_URL` de `patch/build.sh` (un clone neuf n'a plus l'APK amont)
 
 ## Repli baseline (clone neuf / CI) — réparé le 24/10 au soir
 
@@ -229,3 +229,28 @@ Captures et journaux : `work/smoke_*`, `work/rep_*`, `work/smoke_2min.log`.
 - **Vérification d'un livrable non publié** : `ALLOW_UPDATE_JSON_LAG=1 python patch/tests/test_apk.py` (sans la tolérance,
   le test échoue à dessein — `update.json` doit continuer de décrire la release en ligne, la 1.0.26, pour l'updater des
   utilisateurs ; on ne l'avance qu'au moment de la publication).
+
+## Lecteur téléphone : rendu, PiP et veille (publié en v1.0.29, 09/11)
+
+- **La moitié d'écran était une fausse bonne idée.** Le minimum de 1 356 px en portrait supposait
+  `resize_mode="zoom"` ; l'image 16:9 (686 px de haut à pleine largeur) était donc agrandie ~2× et recadrée de moitié
+  sur les côtés. Mesuré puis **rejeté** : rendu cassé. La vidéo reste au 16:9 calculé depuis la largeur, en mode `fit`
+  d'origine : `ExoPlayer [0,130][1220,816]` = 686 px, image entière, sans bandes ni recadrage.
+- **Piège de géométrie : minimum ≠ maximum.** `if-ge v10, v3` saute le relèvement quand la vidéo atteint déjà la
+  moitié ; `if-lt` saute exactement le cas à corriger. Deux formes de travail (moitié de zone utile, puis polarité
+  inversée) restent dans `patch.py` uniquement comme sources de migration vers la forme livrée.
+- **Piège d'écriture du layout.** Quand le chat est déjà au bon format, `rewritten == source` : la suppression du zoom
+  calculée en mémoire n'était jamais écrite (log « mode fit » puis fichier inchangé, mesuré le 09/11). Drapeau
+  `zoom_removed` + écriture dédiée ; un contrôle verrouille le cas.
+- **Veille : `if-eqz` sur un booléen Dalvik branche quand il est FAUX.** Le garde `onStop()` doit démarrer par
+  `if-eqz v1, :twouich_screen_off_not_finishing` (isFinishing()==false → vérifier la configuration), puis
+  `if-eqz v1, :twouich_screen_off_kept` (pas de recréation → garder la lecture). Avec `if-nez`, HOME démontait.
+  `invoke-super onStop()` reste toujours appelé.
+- **Preuves appareil (Poco, Android 16)** : HOME → `lecture maintenue (ecran eteint ou bureau)`, `state=PLAYING`,
+  service `mediaPlayback` au premier plan, aucun `setStreamEndDone` ; écran éteint → `AudioTrack state:started` et
+  playlist filtrée toutes les 2 s. Sur HOME, `disconnectFromSurface` est la perte de surface vidéo, pas l'arrêt.
+- **PiP** : `android:visibility="gone"` à l'insertion (et réparation des arbres déjà patchés), réaffiché/masqué avec
+  `ButtonGrid` par `twouichPhoneToggleControls`. Deux PiP restent hors du layout TV.
+- **Livrables** : `dist/Twouich_v1.0.29.apk` (SHA-256 `27f13bee…`, versionCode 176) publié avec `changelog.html` ;
+  l'ancien APK reste `dist/Twouich_v1.0.28.apk` (SHA-256 `62323f5b…`, versionCode 175). `test_smali_branches.py`
+  **90/90**, `check_phone_geometry.py` OK, `test_apk.py` conforme. `update.json` avancé après la publication.

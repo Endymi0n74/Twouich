@@ -77,6 +77,25 @@ EN_SECTION_RE = re.compile(r"^## What's new in (v[0-9][\w.]*)")
 # anglais resté sans traduction — c'est le trou qui a laissé README.en.md
 # glisser jusqu'en v1.0.20 pendant que le français avançait.
 WHATS_NEW_EN: dict[str, list[str]] = {
+    "v1.0.29": [
+        "**The portrait video is back to full-width 16:9.** The “at least "
+        "half the screen” attempt (a 1,356 px minimum with "
+        "`resize_mode=\"zoom\"`) scaled the image about 2× and cropped half "
+        "of the sides: broken rendering. The minimum and the zoom are "
+        "removed; the video keeps the height computed from the width, with "
+        "the whole image, no bars and no cropping.",
+        "**Picture-in-picture is hidden by default**, still reachable from "
+        "the Options button (⋮); a second tap hides it again.",
+        "**Playback is kept with the screen off and after returning to the "
+        "home screen.** The `onStop()` guard no longer tears down the players "
+        "when the activity is not finishing and is not changing "
+        "configuration (`if-eqz` on `isFinishing`, then "
+        "`isChangingConfigurations`). Measured: home screen → `PLAYING`, "
+        "foreground `mediaPlayback` service, no `setStreamEndDone`; screen "
+        "off → audio track still started.",
+        "**Tests**: `test_smali_branches.py` **90/90**, `test_apk.py` "
+        "compliant. TV mode unchanged.",
+    ],
     "v1.0.28": [
         "**The return key no longer hides the compose bar.** On phones, pressing return inside the player no longer hides the compose bar; the player stays open, the chat stays visible, and the message field keeps its draft when it is focused. A second return exits the player back to the original channel.",
         "**Two separate causes were fixed.** The onKeyDown guard was routing the key to the TV branch on phones (hiding the compose bar, consuming the key, no \"return\" log), and the message field had an upstream OnKeyListener that cleared the draft then called K1(false) with no guard — a NullPointerException when the player was not open. Both are fixed in the delivered bytecode: the key now returns to onKeyDown on phones, and K1 is no longer reached on return.",

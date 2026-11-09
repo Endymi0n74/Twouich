@@ -1,10 +1,10 @@
 [
   {
-    "APK": "Twouich_v1.0.28.apk",
-    "ReleaseDate": "2026-10-25T00:00:00.000Z",
+    "APK": "Twouich_v1.0.29.apk",
+    "ReleaseDate": "2026-11-09T00:00:00.000Z",
     "ReleaseType": 0,
-    "VersionCode": 175,
-    "VersionName": "v1.0.28",
+    "VersionCode": 176,
+    "VersionName": "v1.0.29",
     "hasChangeLog": true
   }
 ]

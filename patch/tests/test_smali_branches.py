@@ -549,6 +549,36 @@ def main():
             detail,
         )
 
+    # Rendu d'origine : la video reste en 16:9 pleine largeur. Le minimum de
+    # moitie d'ecran du 07/11 imposait un zoom ~2x qui recadrait la moitie des
+    # cotes (mesure du 08/11) : il ne doit pas revenir dans la geometrie livree.
+    geo_half_start = patcher.index("\nPHONE_GEO_CLAMPED_TAIL = ") + 1
+    geo_half = patcher[geo_half_start:
+                       patcher.index("PHONE_GEO_TAIL = ", geo_half_start)]
+    check("PlayerActivity : la video portrait reste en 16:9 sans zoom",
+          "PHONE_GEO_NO_HALF_CLAMPED_TAIL" in geo_half
+          and ":twouich_phone_video_half" not in geo_half,
+          "le minimum de moitie d'ecran agrandissait l'image ~2x et rognait "
+          "la moitie des cotes : rendu casse (mesure du 08/11).")
+    # Les formes de travail des 07-08/11 doivent etre migrees : sinon un rebuild
+    # d'arbre garde le minimum, le zoom et le rendu casse.
+    check("PlayerActivity : les formes intermediaires du minimum sont migrees",
+          "PHONE_GEO_HALF_TAIL, PHONE_GEO_TAIL" in patcher
+          and "PHONE_GEO_HALF_CLAMPED_TAIL, PHONE_GEO_TAIL" in patcher
+          and "PHONE_GEO_HALF_USABLE_TAIL, PHONE_GEO_TAIL" in patcher
+          and "PHONE_GEO_HALF_USABLE_CLAMPED_TAIL, PHONE_GEO_TAIL" in patcher
+          and "PHONE_GEO_HALF_LT_TAIL, PHONE_GEO_TAIL" in patcher
+          and "PHONE_GEO_HALF_LT_CLAMPED_TAIL, PHONE_GEO_TAIL" in patcher,
+          "sans ces migrations, un arbre deja patche garde le zoom et le "
+          "recadrage lateral (mesure du 08/11).")
+    # Le chat deja patche rend `rewritten == source` : sans ecriture dediee, la
+    # sortie du zoom reste en memoire et le fichier garde `resize_mode=zoom`
+    # (mesure du 09/11 : log « mode fit » puis fichier inchange).
+    check("PlayerActivity : la sortie du zoom est ecrite dans le layout",
+          "zoom_removed = False" in patcher and "elif zoom_removed:" in patcher,
+          "sans cette ecriture, le log annonce le retour au fit mais le "
+          "layout garde le zoom et le recadrage.")
+
     check(
         "PlayerActivity : les trois callbacks surcharges sont declares public",
         all(found[sig].get("patch.py (smali embarque)") == ["public"] for sig in callbacks)
@@ -702,8 +732,8 @@ def main():
     # Hauteur du chat en portrait : elle doit se déduire de la vidéo APRÈS son
     # plafond, sinon le chat (ancré sous la vidéo ET en bas) déborde de la
     # hauteur de la vidéo. La forme du 20/09 faisait `sub-int v7, v9, v11`.
-    geo_start = patcher.index("PHONE_GEO_CLAMPED_TAIL = ")
-    geo_tail = patcher[geo_start:patcher.index("PHONE_GEO_TAIL = ", geo_start)]
+    geo_start = patcher.index("\nPHONE_GEO_NO_HALF_CLAMPED_TAIL = ") + 1
+    geo_tail = patcher[geo_start:patcher.index("\nPHONE_GEO_NO_HALF_TAIL = ", geo_start)]
     after_clamp = geo_tail[geo_tail.index(":twouich_phone_video_fits"):]
     before_test = geo_tail[:min([geo_tail.index(k) for k in
                                   ("if-ge v10, v7", "if-lt v10, v7") if k in geo_tail])]
@@ -924,16 +954,38 @@ def main():
     # des arbres deja patches, porte encore l'etiquette `..._stop`.
     guard_src = patcher[patcher.index("PHONE_SCREEN_OFF_GUARD = "):
                         patcher.index("PHONE_SCREEN_OFF_KEPT = ")]
-    check("veille : ecran eteint => demontage saute (polarite du branchement)",
-          "if-eqz v1, :twouich_screen_off_kept" in guard_src
-          and ":twouich_screen_off_stop" not in guard_src,
-          "la forme inversee libere quand l'ecran est eteint, soit exactement "
-          "l'inverse de l'intention.")
+    check("veille : ecran eteint ou retour au bureau => demontage saute",
+          "isFinishing()Z" in guard_src
+          and "isChangingConfigurations()Z" in guard_src
+          # `if-eqz` branche quand le booleen est FAUX : isFinishing()==false
+          # doit aller verifier la configuration, et isChangingConfigurations()
+          # ==false doit aller garder la lecture. Un `if-nez` inverse tout :
+          # HOME demontait les lecteurs (mesure du 07/11).
+          and "    if-eqz v1, :twouich_screen_off_not_finishing" in guard_src
+          and "    if-eqz v1, :twouich_screen_off_kept" in guard_src
+          and "if-nez v1, :twouich_screen_off" not in guard_src
+          and "    goto :twouich_screen_off_stop" in guard_src
+          and "    :twouich_screen_off_stop" in guard_src
+          and "isInteractive" not in guard_src,
+          "le garde doit sauter le demontage quand l'activite ne se termine pas "
+          "et ne change pas de configuration : HOME et l'ecran eteint laissent "
+          "le direct vivant, RETOUR/fin le libere.")
+    check("veille : l'ancien garde limite a isInteractive() est retire",
+          "PHONE_SCREEN_OFF_PREVIOUS_GUARD = " in patcher
+          and "PHONE_SCREEN_OFF_PREVIOUS_GUARD" in veille_fn
+          and "PHONE_SCREEN_OFF_PREVIOUS_KEPT" in veille_fn,
+          "sans cette reparation, un arbre deja patche garde l'ancien garde : "
+          "la lecture s'arrete encore au retour au bureau.")
     check("veille : la forme inversee des arbres deja patches est retiree",
           "PHONE_SCREEN_OFF_LEGACY = " in patcher
           and "if PHONE_SCREEN_OFF_LEGACY in body:" in veille_fn,
           "sans cette reparation, un arbre deja patche garde l'ancien garde : "
           "deux gardes cohabitent et le build ne change jamais de SHA.")
+    check("veille : le garde inverse du 07/11 est retire avant repose",
+          "PHONE_SCREEN_OFF_INVERTED_GUARD = " in patcher
+          and "PHONE_SCREEN_OFF_INVERTED_GUARD" in veille_fn,
+          "un arbre de travail du 07/11 porte l'ancien garde `if-nez` : sans "
+          "retrait, les deux gardes cohabitent (labels en double).")
     check("veille : invoke-super reste appele hors du garde",
           "PHONE_SCREEN_OFF_SUPER" in veille_fn
           and "body[:anchor]" in veille_fn,
@@ -1007,6 +1059,12 @@ def main():
           and "setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V" not in controls_block
           and "ButtonGrid" in patcher[toggle_start:patcher.index(".end method", toggle_start)],
           "la grille upstream conserve sa taille resolue et se place au-dessus du compositeur (ABOVE=2)")
+    toggle_block = patcher[toggle_start:patcher.index(".end method", toggle_start)]
+    check("commandes lecteur : le bouton PiP suit la grille d'options",
+          "twouich_phone_pip" in toggle_block
+          and toggle_block.count("setVisibility(I)V") >= 2,
+          "le bouton d'incrustation est masque par defaut dans le layout ; sans "
+          "ce second setVisibility, le bouton Options n'y donnerait jamais acces.")
     geo = patcher[patcher.index("PHONE_GEO_COMPOSER_HEIGHT = "):
                   patcher.index("# --- Incrustation (picture-in-picture)")]
     check("géométrie : hauteur de saisie dynamique et repli densité",

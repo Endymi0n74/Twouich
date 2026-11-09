@@ -720,6 +720,13 @@ def main() -> int:
             ok &= check("layout telephone bien greffe",
                         any("twouichPhonePip" in s for s in phone_strings),
                         "aucun rappel twouichPhonePip dans le layout telephone")
+            phone_exo = view_attributes(
+                phone_bytes, "com.google.android.exoplayer2.ui.StyledPlayerView")
+            resize = phone_exo.get("resize_mode")
+            ok &= check("lecteur telephone : video en 16:9 sans recadrage (fit)",
+                        resize is None or resize[1] == 0,
+                        f"resize_mode={resize} : le zoom agrandit l'image et "
+                        "rogne les cotes (rendu casse, mesure du 08/11)")
             ok &= check("layout TV sans le rappel du bouton telephone",
                         not any("twouichPhonePip" in s for s in tv_strings))
             tv_chat = view_attributes(tv_bytes, chat_view)
@@ -892,6 +899,13 @@ def main() -> int:
                     pip_bg_name == "drawable/twouich_phone_pip_bg",
                     f"fond du bouton PiP = {pip_bg_name or pip_bg} au lieu du cercle : "
                     "le carré translucide amont est resté dans le livrable")
+        pip_vis = pip_attrs.get("visibility")
+        # La valeur AXML est l'énumération AAPT de android:visibility
+        # (0=visible, 1=invisible, 2=gone), pas la constante runtime View.GONE (8).
+        ok &= check("bouton picture-in-picture masqué par défaut",
+                    pip_vis is not None and pip_vis[1] == 2,
+                    f"visibility={pip_vis} au lieu de 2 (gone) : le bouton "
+                    "flotte sur la vidéo en lecture normale")
         # La pastille de points a été retirée le 24/10 : le compteur local n'a
         # jamais été les points de chaîne de Twitch (aucune API, aucune session
         # dans l'app). Preuve côté livrable : plus aucune des trois classes

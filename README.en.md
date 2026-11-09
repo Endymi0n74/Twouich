@@ -20,18 +20,19 @@ Android TV client for Twitch, with local filtering of SSAI ad markers, VOD un-mu
 - **VaFT fallback** `v1.0.16`: if `stitched-ad` survives stripping (new format), attempt clean stream `GQL PlaybackAccessToken embed` → `usher v2` → variant (5s timeout, fallback to stripping) (`VaftFallback`, dormant while `lastCut>0`)
 - **Reproducible build**: canonicalized ZIP (timestamp + order), `SELFTEST 31/31`, `check-release.sh` 4/4
 
-## What's new in v1.0.28 — October 25, 2026
+## What's new in v1.0.29 — November 9, 2026
 
-- **The return key no longer hides the compose bar.** On phones, pressing return inside the player no longer hides the compose bar; the player stays open, the chat stays visible, and the message field keeps its draft when it is focused. A second return exits the player back to the original channel.
-- **Two separate causes were fixed.** The onKeyDown guard was routing the key to the TV branch on phones (hiding the compose bar, consuming the key, no "return" log), and the message field had an upstream OnKeyListener that cleared the draft then called K1(false) with no guard — a NullPointerException when the player was not open. Both are fixed in the delivered bytecode: the key now returns to onKeyDown on phones, and K1 is no longer reached on return.
-- **Watch points were already removed in v1.0.26.** This release only fixes the return-key defect.
+- **The portrait video is back to full-width 16:9.** The “at least half the screen” attempt (a 1,356 px minimum with `resize_mode="zoom"`) scaled the image about 2× and cropped half of the sides: broken rendering. The minimum and the zoom are removed; the video keeps the height computed from the width, with the whole image, no bars and no cropping.
+- **Picture-in-picture is hidden by default**, still reachable from the Options button (⋮); a second tap hides it again.
+- **Playback is kept with the screen off and after returning to the home screen.** The `onStop()` guard no longer tears down the players when the activity is not finishing and is not changing configuration (`if-eqz` on `isFinishing`, then `isChangingConfigurations`). Measured: home screen → `PLAYING`, foreground `mediaPlayback` service, no `setStreamEndDone`; screen off → audio track still started.
+- **Tests**: `test_smali_branches.py` **90/90**, `test_apk.py` compliant. TV mode unchanged.
 
 ## Installation
 
-Download [`Twouich_v1.0.28.apk`](https://github.com/Endymi0n74/Twouich/releases/download/v1.0.28/Twouich_v1.0.28.apk) from the published release.
+Download [`Twouich_v1.0.29.apk`](https://github.com/Endymi0n74/Twouich/releases/download/v1.0.29/Twouich_v1.0.29.apk) from the published release.
 
 ```bash
-adb install -r Twouich_v1.0.28.apk
+adb install -r Twouich_v1.0.29.apk
 ```
 
 

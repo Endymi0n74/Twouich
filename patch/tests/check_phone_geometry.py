@@ -24,6 +24,9 @@ if "DisplayMetrics;->density:F" not in before or "0x42800000" not in before:
     problems.append("repli en dp/densite absent avant la premiere mesure")
 if "sub-int v7, v9, v11" not in before:
     problems.append("hauteur disponible avant la video non initialisee")
+if (":twouich_phone_video_half" in seq
+        or "heightPixels:I\n" in seq):
+    problems.append("minimum de moitie d'ecran revenu (zoom et recadrage)")
 
 after = seq[seq.index(":twouich_phone_video_fits"):]
 if "sub-int v7, v9, v10" not in after:
