@@ -11,13 +11,9 @@ __pycache__/
 *.pyd
 *$py.class
 
-# Build output
-work/build/
-work/decoded/
-work/captures/
-work/*.log
-work/*.png
-work/*.smali
+# Tout work/ est jetable (régénéré par patch/build.sh) : l'ignorer en bloc
+# évite qu'un `git status` parcoure des arbres de centaines de Mo.
+/work/
 
 # Unsigned/aligned intermediate files
 twouich_unsigned-aligned-signed.apk*

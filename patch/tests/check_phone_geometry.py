@@ -4,11 +4,10 @@ import pathlib
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
+# `main()` n'est pas appelé : seules les constantes de géométrie sont lues,
+# donc aucun argument de patch.py à simuler.
 spec = importlib.util.spec_from_file_location("twpatch", HERE / "patch.py")
 patch = importlib.util.module_from_spec(spec)
-sys.argv = ["patch.py", "--decoded", "x", "--version-code", "165",
-            "--version-name", "v1.0.18", "--apk-name", "x.apk",
-            "--release-date", "2026.10.04"]
 spec.loader.exec_module(patch)
 
 seq = patch.PHONE_GEO_TAIL

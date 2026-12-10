@@ -1848,7 +1848,9 @@ dans le générateur, `rm -rf work/decoded work/build` **avant** de reconstruire
 ligne voulue dans `work/decoded/.../MainFragment.smali`.
 
 **Contrôle d'idempotence du générateur** (à refaire après toute retouche de `patch.py`) : copier
-l'arbre patché, repasser `patch.py --decoded <copie>` deux fois, puis `diff -rq work/decoded <copie>`
+l'arbre patché, repasser deux fois `python patch/patch.py --decoded <copie> --release-date <AAA.MM.JJ>`
+(la date de la version construite : sans elle la page « Nouveautés » ne s'écrit pas, et le `diff` crie
+à tort sur la date de build), puis `diff -rq work/decoded <copie>`
 — il ne doit plus rien sortir. C'est ce contrôle qui a révélé, le 05/10, que le garde de veille
 (`_patch_screen_off_stop`) insérait **une ligne vide de plus à chaque repassage** devant
 `goto :twouich_screen_off_done` : `PlayerActivity.smali` dérivait à chaque build. Sans effet sur le

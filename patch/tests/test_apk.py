@@ -114,7 +114,8 @@ FIREBASE_TRACE = (
 )
 
 # Libellé du champ de saisie du chat, aligné sur l'interface de référence
-# (Twitch mobile). Volontairement recopié de CHAT_HINT (patch/patch.py) : si le
+# (Twitch mobile), écrit dans patch/res/layout/include_send_chat_message_window_phone.xml.
+# Volontairement recopié ici : si le
 # générateur change le texte, ce test échoue et force à traiter les deux côtés.
 CHAT_HINT = "Envoyer un message"
 # Sous-type specialUse exigé par Android 14+ pour les services sans usage

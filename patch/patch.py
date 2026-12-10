@@ -6,8 +6,10 @@ Source de vérité : ce script + patch/smali/. Il est idempotent (relancer ne
 casse rien) et *échoue bruyamment* si un motif attendu a disparu, pour qu'un
 changement en amont (nouvelle beta) ne passe jamais inaperçu.
 
-Usage:
-    python patch.py --decoded work/decoded [--version-code 148 --version-name v1.0.1]
+Usage : build.sh est l'appelant normal, et il passe les valeurs du livrable.
+Sans --version-code/--version-name/--apk-name, on reprend celles de l'arbre
+(appel d'un contrôle d'idempotence, pas d'un livrable).
+    python patch.py --decoded <arbre> --release-date <AAA.MM.JJ> [valeurs du livrable]
 """
 from __future__ import annotations
 
@@ -27,17 +29,8 @@ for _stream in (sys.stdout, sys.stderr):
 
 REPO = "Endymi0n74/Twouich"
 UPSTREAM = "S0und/S0undTV"
-# Nom du livrable tel qu'il est publié : ces défauts ne servent qu'à un appel
-# manuel de patch.py — build.sh passe toujours --version-code/--version-name/
-# --apk-name. Ils suivent donc le dernier bump (le nom d'APK finit dans l'URL
-# que l'app interroge : un défaut en retard pointerait sur un asset inexistant).
-DEFAULT_APK_NAME = "Twouich_v1.0.21.apk"
 
 # ── Étape 1 : greffon anti-pub ────────────────────────────────────────────
-# Libellés de l'UX smartphone. Le champ de saisie reprend celui de l'interface
-# de référence (Twitch mobile / PurpleTV) plutôt que la formulation d'origine.
-CHAT_HINT = "Envoyer un message"
-CHAT_HINT_LEGACY = "Écrire dans le chat"
 
 # Géométrie du lecteur empilé (téléphone). La vidéo 16:9 se calcule depuis la
 # LARGEUR : au-delà de la hauteur disponible le chat recevait une hauteur
@@ -5232,19 +5225,38 @@ def main() -> int:
     here = pathlib.Path(__file__).resolve().parent
     parser = argparse.ArgumentParser()
     parser.add_argument("--decoded", required=True, type=pathlib.Path)
-    parser.add_argument("--version-code", type=int, default=168)
-    parser.add_argument("--version-name", default="v1.0.21")
-    parser.add_argument("--apk-name", default=DEFAULT_APK_NAME)
-    parser.add_argument("--release-date", default=None,
-                        help="date affichée dans la page Nouveautés (AAA.MM.JJ). "
-                             "Défaut : VERSION_RELEASE_DATE de build.sh — jamais "
-                             "today(), pour que la date du livrable ne dépende "
-                             "pas du jour de compilation (build reproductible).")
+    # Les valeurs du livrable viennent de build.sh, jamais d'un défaut recopié
+    # ici (un défaut en retard donnerait un APK dont l'updater vise un asset
+    # absent). Absentes, on les lit dans l'arbre : c'est le cas de la reprise
+    # sur une copie déjà patchée (contrôle d'idempotence, TEST-DEVICE.md §8.17).
+    parser.add_argument("--version-code", type=int)
+    parser.add_argument("--version-name")
+    parser.add_argument("--apk-name")
+    # Aucun défaut non plus, et surtout pas today() : la date change alors les
+    # octets du livrable à chaque build. build.sh passe VERSION_RELEASE_DATE.
+    parser.add_argument("--release-date",
+                        help="date affichée dans la page Nouveautés (AAA.MM.JJ) — "
+                             "obligatoire pour produire un livrable")
     args = parser.parse_args()
 
     decoded: pathlib.Path = args.decoded.resolve()
     if not (decoded / "apktool.yml").is_file():
         fail(f"arbre apktool invalide : {decoded}")
+
+    if None in (args.version_code, args.version_name):
+        yml = (decoded / "apktool.yml").read_text(encoding="utf-8")
+        for attr, pattern, cast in (
+            ("version_name", r"(?m)^\s*versionName:\s*(\"?)([^\s\"]+)\1\s*$", str),
+            ("version_code", r"(?m)^\s*versionCode:\s*(\"?)(\d+)\1\s*$", int),
+        ):
+            if getattr(args, attr) is None:
+                found = re.search(pattern, yml)
+                if not found:
+                    fail(f"{attr} absent de apktool.yml — passer l'option à la main")
+                setattr(args, attr, cast(found.group(2)))
+    if args.apk_name is None:
+        # Même convention que build.sh : c'est le nom d'asset de la release.
+        args.apk_name = f"Twouich_{args.version_name}.apk"
 
     if not args.release_date:
         fail("--release-date manquant : build.sh doit passer VERSION_RELEASE_DATE "
