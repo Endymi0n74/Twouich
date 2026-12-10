@@ -85,6 +85,55 @@ check "rien retiré + erreurs → cas suspect"         "$TMP/nocut-errors.txt" '
 check "marqueur inconnu → verdict sentinelle"       "$TMP/unknown.txt"      '🚨 MARQUEUR(S) PUB NON RECONNU(S)'
 check "marqueur inconnu compté = 1"                 "$TMP/unknown.txt"      'marqueurs pub inconnus       : 1'
 
+# 7. self-test embarqué : sa playlist fixture ne compte pas comme un direct.
+#    Même horodatage + PID que la ligne « self-test : rejeu des fixtures ».
+SELFTEST='09-15 09:40:00.000 I/Twouich ( 3120): self-test : rejeu des fixtures (pas un direct)'
+FIXTURE='09-15 09:40:00.000 I/Twouich ( 3120): playlist nettoyee 623 -> 328 octets, segments pub retires : 3'
+{
+    echo "$SELFTEST"
+    echo "$FIXTURE"
+    echo '09-15 09:40:00.000 I/Twouich ( 3120): SELFTEST 31/31 verifications, flux filtre : 328 octets'
+} > "$TMP/selftest-only.txt"
+{
+    echo "$SELFTEST"
+    echo "$FIXTURE"
+    echo "$ZERO"
+    echo "$CUT"
+} > "$TMP/selftest-plus-live.txt"
+check "self-test seul → aucune playlist du direct"  "$TMP/selftest-only.txt" 'AUCUNE playlist nettoyée'
+check "self-test non compté dans les nettoyages"    "$TMP/selftest-only.txt" 'playlists nettoyées          : 0'
+check "self-test + direct : 2 playlists"            "$TMP/selftest-plus-live.txt" 'playlists nettoyées          : 2'
+check "self-test + direct : 3 retraits"             "$TMP/selftest-plus-live.txt" 'segments pub retirés (total) : 3'
+
+# 7b. même chose avec un PID à 5 chiffres : logcat n'insère alors pas
+#     d'espace après la parenthèse (« (13627) ») — le filtre doit tenir.
+SELFTEST5='09-15 09:40:00.000 I/Twouich (13627): self-test : rejeu des fixtures (pas un direct)'
+FIXTURE5='09-15 09:40:00.000 I/Twouich (13627): playlist nettoyee 623 -> 328 octets, segments pub retires : 3'
+{
+    echo "$SELFTEST5"
+    echo "$FIXTURE5"
+} > "$TMP/selftest-5digit.txt"
+check "self-test PID 5 chiffres → aucune playlist"  "$TMP/selftest-5digit.txt" 'AUCUNE playlist nettoyée'
+check "self-test PID 5 chiffres non compté"         "$TMP/selftest-5digit.txt" 'playlists nettoyées          : 0'
+
+# 7c. fixture sans marqueur (marqueur sorti du tampon) : la ligne connue
+#     doit être exclue toute seule.
+{
+    echo "$FIXTURE"
+} > "$TMP/selftest-orphan.txt"
+check "fixture sans marqueur → aucune playlist"     "$TMP/selftest-orphan.txt" 'AUCUNE playlist nettoyée'
+
+# 7d. marqueur et fixture à 1 ms d'écart : logcat peut décaler, la ligne
+#     connue doit être exclue même si la clé horodatage+PID ne correspond pas.
+SELFTEST_DRIFT='09-15 09:40:00.000 I/Twouich ( 3120): self-test : rejeu des fixtures (pas un direct)'
+FIXTURE_DRIFT='09-15 09:40:00.001 I/Twouich ( 3120): playlist nettoyee 623 -> 328 octets, segments pub retires : 3'
+{
+    echo "$SELFTEST_DRIFT"
+    echo "$FIXTURE_DRIFT"
+} > "$TMP/selftest-drift.txt"
+check "fixture à 1 ms du marqueur → aucune playlist" "$TMP/selftest-drift.txt" 'AUCUNE playlist nettoyée'
+check "fixture à 1 ms du marqueur non comptée"      "$TMP/selftest-drift.txt" 'playlists nettoyées          : 0'
+
 echo
 if [ "$FAIL" -eq 0 ]; then
     echo "✅ verdicts conformes ($PASS/$PASS)"

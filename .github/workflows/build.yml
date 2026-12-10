@@ -65,38 +65,14 @@ jobs:
           echo "$APKTOOL_SHA256  tools/apktool-3.0.3.jar" | sha256sum -c -
           java -jar tools/apktool-3.0.3.jar --version
 
-      - name: Patch tests (miroir Python + branchements smali)
+      - name: Tests — liste unique (patch/tests/tests.txt)
         shell: bash
         run: |
-          python patch/tests/test_sanitizer.py
-          python patch/tests/test_smali_branches.py
-          python patch/tests/test_update_check.py
-          # Un script qui dépend du répertoire courant n'est pas un script :
-          # relu ici, parce qu'un chemin résolu depuis le mauvais endroit écrit
-          # là où personne n'attend le fichier (vu le 05/10/2026).
-          python patch/tests/test_script_paths.py
-          # Le verrou « saisie à sa place » (clavier, vidéo, colonne paysage) :
-          # harnais hors appareil sur double d'adb — ses décisions sont jouées
-          # à chaque push, pas seulement quand un téléphone est branché.
-          bash patch/tests/test_device_ui.sh
-          # test_brand.py exige les polices Windows du mot-symbole (ARLRDBD.TTF,
-          # non redistribuables) et test_apk.py exige un APK SIGNÉ : tous deux
-          # restent des contrôles du mainteneur. La CI prouve la recette, pas
-          # les visuels ni la signature.
-
-      - name: Aucun secret en clair dans le dépôt
-        shell: bash
-        run: |
-          # Le 21/09, GitHub a signalé une fuite (identifiants Firebase d'amont
-          # écrits en clair dans un fichier de test). Le garde-fou est ici pour
-          # que la correction ne dépende pas de la vigilance du prochain commit.
-          python patch/tests/test_check_secrets.py
-          python patch/check-secrets.py
-
-      - name: Vérifier la synchronisation README/CHANGELOG
-        shell: bash
-        run: |
-          python patch/sync-readme.py --check
+          # Une seule liste, lue par la CI, par test_script_paths.py et par
+          # AGENTS.md §5. --check fait échouer un test orphelin, c'est-à-dire
+          # un fichier de test absent du fichier de liste.
+          python patch/tests/run_tests.py --check
+          python patch/tests/run_tests.py --scope ci
 
       - name: Build CI (sans signature — détection de rupture)
         env:
@@ -160,28 +136,13 @@ jobs:
             "https://github.com/patrickfav/uber-apk-signer/releases/download/v1.3.0/uber-apk-signer-1.3.0.jar"
           echo "$SIGNER_SHA256  tools/uber-apk-signer.jar" | sha256sum -c -
 
-      - name: Patch tests (miroir Python + branchements smali)
+      - name: Tests — liste unique (patch/tests/tests.txt)
         shell: bash
         run: |
-          python patch/tests/test_sanitizer.py
-          python patch/tests/test_smali_branches.py
-          python patch/tests/test_update_check.py
-          # Un script qui dépend du répertoire courant n'est pas un script :
-          # relu ici, parce qu'un chemin résolu depuis le mauvais endroit écrit
-          # là où personne n'attend le fichier (vu le 05/10/2026).
-          python patch/tests/test_script_paths.py
-          # Le verrou « saisie à sa place » (clavier, vidéo, colonne paysage) :
-          # harnais hors appareil sur double d'adb — ses décisions sont jouées
-          # à chaque release, pas seulement quand un téléphone est branché.
-          bash patch/tests/test_device_ui.sh
-
-      - name: Aucun secret en clair dans le dépôt
-        shell: bash
-        run: |
-          # Un secret qui entre dans un tag part chez tout le monde : ce contrôle
-          # passe avant la signature, pas après.
-          python patch/tests/test_check_secrets.py
-          python patch/check-secrets.py
+          # Même liste qu'au job build, et avant la signature : un secret qui
+          # entrerait dans un tag part chez tout le monde.
+          python patch/tests/run_tests.py --check
+          python patch/tests/run_tests.py --scope ci
 
       - name: Restaurer le keystore depuis les secrets chiffrés
         shell: bash
@@ -204,12 +165,12 @@ jobs:
         run: |
           bash patch/build.sh
 
-      - name: Vérifier le livrable (version du manifeste et accord update.json)
+      - name: Vérifier le livrable (portée release de la liste unique)
         env:
           ALLOW_UPDATE_JSON_LAG: "1"
         run: |
           python -m pip install --quiet Pillow==11.3.0
-          python patch/tests/test_apk.py
+          python patch/tests/run_tests.py --scope release
 
       - name: Vérifier la signature du livrable
         shell: bash

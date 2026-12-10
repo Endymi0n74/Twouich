@@ -885,6 +885,9 @@ désormais une commande : `python patch/radar_ads.py`, avec rejeu anti-fuite int
 > script fait chaque chose. Options : `--serial`, `--connect`, `--list`, `--no-launch`, `--no-quit`,
 > `--analyze <fichier>` (verdict seul).
 >
+> **Pièges mesurés le 11/12/2026** : le self-test compté comme pub et le verrou sécurisé qui bloque
+> `PlayerActivity` sont détaillés après le tableau de la sentinelle, plus bas.
+>
 > **Ordre des étapes à l'usage** (leçon du 19/09, Freebox) : lancer le script **après** la
 > navigation, pas avant — la fenêtre de 10 min s'est écoulée pendant que le focus D-pad de la
 > grille « Followed Channels » était géré (dumps `uiautomator` en retard d'un cran sur le focus
@@ -971,6 +974,80 @@ sentinelle :
 | `Source error` ×n | attendu **en fin de pod uniquement**, chaque occurrence suivie de `Caused by: m3.l$d` = `PlaylistResetException` (resync de 2–4 s, `AUDIT.md` § 4.4) — toute autre cause passe en § 7 |
 | `replis proxy → direct` | 0 attendu (proxy désactivé par défaut) |
 
+### Pièges mesurés le 11/12/2026 — self-test compté comme pub, verrou sécurisé
+
+Run de référence : `QOGQ694DEE5PLBGI` (Xiaomi 24095PCADG, Android 16), APK `v1.0.29`
+(versionCode 176), `test-live.sh` sur **180 s**. La capture
+`work/device-test/logcat-live-11-12.txt` fait **11 lignes** ; le script est sorti **0** et a rendu
+son verdict lui-même.
+
+**1. Le self-test n'est pas une pub.** Au lancement, l'app écrit ce bloc (ici PID 17330) :
+
+```
+12-11 00:25:01.494 I/Twouich (17330): self-test : rejeu des fixtures (pas un direct)
+12-11 00:25:01.495 I/Twouich (17330): playlist nettoyee 623 -> 328 octets, segments pub retires : 3
+12-11 00:25:01.495 I/Twouich (17330): SELFTEST 31/31 verifications, flux filtre : 328 octets
+```
+
+La fixture `623 -> 328 … 3` n'est **pas** une pub retirée sur un direct. Elle arrive ici **1 ms
+après** le marqueur : un filtre qui exige le même horodatage la rate. **Avant le correctif**,
+l'analyseur comptait toutes les lignes `playlist nettoyee` : la capture de 180 s (une fixture)
+donnait `1 playlist / 3 segments` et `ANTI-PUB FONCTIONNEL`, et la capture de 23:59 (deux
+self-tests) `2 / 6`. `test-live.sh` affichait alors un faux `🛑 retrait` à t+30 s.
+
+Le filtre corrigé (dans `analyze_device_log.sh` et `test-live.sh`) exclut :
+
+- la ligne `playlist nettoyee` qui partage l'horodatage **et** le PID du marqueur
+  `self-test : rejeu des fixtures` (le PID est lu par expression : `( 9064)` ou `(13627)`) ;
+- la fixture connue `playlist nettoyee 623 -> 328 octets, segments pub retires : 3`, même si le
+  marqueur est absent ou décalé.
+
+Résultat du run : `0 nettoyages, 0 retraits` à chaque contrôle de t+30 s à t+180 s, aucun
+`🛑 retrait`, verdict final `0 playlist / 0 retrait / 0 erreur` → `❓ AUCUNE playlist nettoyée`.
+`test-device.sh --analyze` sur la même capture donne les mêmes chiffres. `test_analyzer.sh` couvre
+les cas (self-test seul, PID à 5 chiffres, fixture orpheline, décalage de 1 ms) : **20/20**.
+
+Rejeu :
+
+```bash
+bash patch/test-live.sh --serial QOGQ694DEE5PLBGI --duration 180
+bash patch/test-device.sh --analyze work/device-test/logcat-live-11-12.txt
+```
+
+Le fichier `logcat-live-<jj-mm>.txt` est complété en append si un run du même jour existe ; pour un
+verdict propre, partir d'un fichier vide ou d'un autre jour.
+
+Ne pas rejouer le diagnostic si une ligne `623 -> 328 … 3` apparaît : c'est la fixture du
+self-test, pas une pub.
+
+**2. Le verrou sécurisé bloque PlayerActivity.** Le run de 180 s n'a pas fait de deep link : le
+script a lancé l'app (`SELFTEST 31/31`, PID 17330), puis l'étape 3/5 s'est arrêtée là. Lors des
+essais deep link de la session précédente (capture `logcat-live-10-12.txt`, PIDs 9064/13417/13627),
+avec `secure=true`, `deviceLocked=1` et `mCurrentFocus=NotificationShade`, un lien
+`s0undtv://stream` ouvrait bien `PlayerActivity`, mais il restait `mVisibleRequested=false
+mVisible=false` et recevait `onStop()` ; l'app loguait `lecture maintenue (ecran eteint ou bureau)`,
+sans aucune ligne `playlist nettoyee`. `uiautomator` affichait `élément focusé : (aucun)` et
+`« Live Stream History » non visible`.
+
+L'étape 3/5 va jusqu'au lancement de l'app, mais la **navigation manuelle vers un direct** est
+bloquée, l'écran de verrouillage couvrant l'app. Le script ne plante pas : il observe 0 playlist,
+puis rend `❓ AUCUNE playlist nettoyée` et sort 0. Ce n'est ni un filtre cassé ni un mauvais APK.
+
+Ne pas essayer de forcer : `wm dismiss-keyguard`, le swipe, MENU et `FLAG_SHOW_WHEN_LOCKED` ne
+déverrouillent pas un verrou sécurisé (mesuré). Seul le déverrouillage par l'utilisateur (PIN,
+schéma, empreinte ou mot de passe) le fait ; ne pas désactiver le verrou. Pour une preuve anti-pub
+réelle : déverrouiller, ouvrir un direct, puis :
+
+```bash
+bash patch/test-live.sh --serial QOGQ694DEE5PLBGI --no-launch --duration 600
+```
+
+600 s (10 min) ; 900 s si la chaîne sert peu de coupures. Sans `--no-launch`, le script lance
+l'app et laisse la fenêtre pour naviguer.
+
+Les lignes `MediaCodec` de la capture (ici PID 24639) ne sont pas du trafic Twouich : l'analyseur
+ne les compte ni comme playlists ni comme erreurs de lecture.
+
 ---
 
 ## 3. Ce que la capture doit montrer
@@ -987,6 +1064,9 @@ L'app trace elle-même chaque playlist nettoyée :
 | `segments pub retires : 0` | playlist de contenu normal — **c'est le cas attendu la plupart du temps** |
 | `segments pub retires : n > 0` | **coupure publicitaire détectée et retirée** au moment de la coupure |
 | `proxy indisponible : repli sur la requete directe` | le mode proxy (si activé) a échoué et le repli a fonctionné |
+
+> Une ligne `playlist nettoyee 623 -> 328 … 3` au démarrage est la fixture du self-test :
+> voir les pièges mesurés du 11/12/2026 (§ 2).
 
 ---
 
@@ -1019,7 +1099,7 @@ horodatages des retraits, les replis proxy et les erreurs de lecture, puis concl
 | ✅ **CONTENU TRAVERSÉ SANS POD** (0 retrait, 0 erreur, sentinelle muette) | cas bénin : le contenu passe par le filtre et aucune pub n'a été servie pendant la capture — pour voir des retraits, cibler une chaîne à forte charge (radar multi-chaînes, `AUDIT.md` § 4.4) |
 | ⚠️ **FILTRE ACTIF, RIEN RETIRÉ + erreurs de lecture** | cas suspect : commencer par les erreurs (§ 7) ; si elles révèlent un format non reconnu, suivre `AUDIT.md` § 4.2 (constante `stitched-ad` de `PlaylistSanitizer`) — la sentinelle (🚨) reste le premier signal d'un format renommé |
 | ⚠️ **pubs retirées mais erreurs de lecture** | garder la capture : les erreurs indiquent quel tag doit être conservé/ajouté |
-| ❓ **aucune playlist nettoyée** | l'APK installé n'est pas le nôtre, ou la capture a démarré avant le lancement du stream |
+| ❓ **aucune playlist nettoyée** | l'APK installé n'est pas le nôtre, la capture a démarré avant le lancement du stream, ou le téléphone est verrouillé : `PlayerActivity` n'est jamais visible (voir § 2, pièges du 11/12/2026) |
 
 ---
 
@@ -1032,7 +1112,7 @@ horodatages des retraits, les replis proxy et les erreurs de lecture, puis concl
 | appareil listé **deux fois** | transport TCP + transport console | `--serial` pour en choisir un, `adb disconnect` l'autre |
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | l'app officielle S0undTV est installée | `--fresh` (les deux signatures ne cohabitent pas) |
 | `INSTALL_FAILED_VERSION_DOWNGRADE` | version installée plus récente | `--fresh` |
-| rien dans la capture | app pas encore lancée, ou mauvaise build | `adb logcat -c` puis relancer la lecture ; vérifier `versionName` |
+| capture vide ou seulement le self-test, 0 playlist | app pas encore lancée, mauvaise build, ou téléphone verrouillé (`PlayerActivity` invisible) | `adb logcat -c` puis relancer la lecture ; vérifier `versionName` ; déverrouiller (voir § 2, pièges du 11/12/2026) |
 | `push`/`pm install` introuvable alors que l'APK existe | Git Bash réécrit `/data/local/tmp/…` en chemin Windows | le script force déjà `MSYS_NO_PATHCONV=1` ; à la main : `MSYS_NO_PATHCONV=1 adb push … /data/local/tmp/…` |
 | émulateur figé après un échec | `adbd` de BlueStacks bloqué | *Paramètres → Avancé → ADB* hors/marche, ou redémarrer l'instance |
 

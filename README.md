@@ -20,19 +20,19 @@ Client Android TV pour Twitch, avec filtrage local des marqueurs publicitaires S
 - **Fallback VaFT** `v1.0.16` : si `stitched-ad` survit au stripping (nouveau format), tentative flux propre `GQL PlaybackAccessToken embed` → `usher v2` → variante (5s timeout, repli stripping) (`VaftFallback`, dormant tant que `lastCut>0`)
 - **Build reproductible** : ZIP canonisé (horodatage + ordre), `SELFTEST 31/31`, `check-release.sh` 4/4
 
-## Nouveautés v1.0.29 — 9 novembre 2026
+## Nouveautés v1.0.30 — 10 décembre 2026
 
-- **Vidéo portrait revenue au 16:9 pleine largeur.** L'essai « au moins la moitié de l'écran » (minimum de 1 356 px avec `resize_mode="zoom"`) agrandissait l'image ~2× et recadrait la moitié des côtés : rendu cassé. Le minimum et le zoom sont retirés ; la vidéo reprend la hauteur calculée depuis la largeur, image entière, sans bandes ni recadrage. Mesure sur le Poco : `ExoPlayer [0,130][1220,816]` = 686 px, chat `[0,842][1220,2452]`, Options `[1057,2478][1213,2634]`.
-- **PiP masqué par défaut**, toujours accessible par le bouton Options (`⋮`) ; un second appui le masque à nouveau. Vérifié sur l'appareil : absent du dump par défaut, visible après Options.
-- **Lecture maintenue écran éteint et au retour au bureau.** Le garde `onStop()` ne démonte plus les lecteurs quand l'activité ne se termine pas et ne change pas de configuration (`if-eqz` sur `isFinishing` puis `isChangingConfigurations`). Mesures : HOME → journal `lecture maintenue (ecran eteint ou bureau)`, `state=PLAYING`, service `PlayerKeepAlive` au premier plan `mediaPlayback`, aucun `setStreamEndDone` ; écran éteint → `AudioTrack state:started`, playlist filtrée toutes les 2 s.
-- **Tests** : `test_smali_branches.py` **90/90**, `check_phone_geometry.py` OK, `test_apk.py` → **livrable conforme**. Mode TV intact.
+- **Une seule liste de tests.** `patch/tests/tests.txt` remplace les copies dispersées dans la CI, le job radar, `test_script_paths.py` et `AGENTS.md`. `run_tests.py --check` refuse un test orphelin et tout workflow qui nommerait un test en direct ; `test_run_tests_check.py` prouve que ce garde échoue puis repasse. La CI joue 14 tests, sans appareil ni signature.
+- **La reproductibilité se vérifie en une commande.** `patch/check-reproducible.sh` copie le livrable, reconstruit, compare les octets et relit zipalign + signatures v1/v2/v3 ; un build non signé est refusé. Le build nettoie aussi le `.idsig` laissé par uber-apk-signer.
+- **Le self-test n'est plus compté comme une pub.** L'analyseur et le compteur live excluent la fixture `623 -> 328 … 3` par horodatage et PID — le décalage mesuré est de 1 ms. `test_analyzer.sh` couvre les cas (20/20) ; le run de 180 s rend `0 playlist / 0 retrait / 0 erreur` et `❓ AUCUNE playlist nettoyée`. Les deux pièges (self-test, verrou sécurisé) sont documentés dans `TEST-DEVICE.md`.
+- **Ménage des scripts.** `patch/device-ui.sh` et `patch/normalize_apk.py` perdent leur code mort ; les tests suivent la liste unique. Aucun changement du lecteur, de l'anti-pub, de l'interface TV ou téléphone.
 
 ## Installation
 
-Télécharger [`Twouich_v1.0.29.apk`](https://github.com/Endymi0n74/Twouich/releases/download/v1.0.29/Twouich_v1.0.29.apk) depuis la release publiée.
+Télécharger [`Twouich_v1.0.30.apk`](https://github.com/Endymi0n74/Twouich/releases/download/v1.0.30/Twouich_v1.0.30.apk) depuis la release publiée.
 
 ```bash
-adb install -r Twouich_v1.0.29.apk
+adb install -r Twouich_v1.0.30.apk
 ```
 
 

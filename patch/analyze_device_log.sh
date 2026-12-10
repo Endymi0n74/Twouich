@@ -9,10 +9,35 @@ set -uo pipefail
 LOG="${1:-}"
 [ -n "$LOG" ] && [ -f "$LOG" ] || { echo "usage: $0 <fichier-logcat>"; exit 2; }
 
-CLEANED="$(grep -c 'playlist nettoyee' "$LOG" || true)"
-CUTS="$(grep -o 'segments pub retires : *[0-9]*' "$LOG" | sed 's/.*: *//' | awk '{s+=$1} END {printf "%d", s+0}')"
-MAXCUT="$(grep -o 'segments pub retires : *[0-9]*' "$LOG" | sed 's/.*: *//' | sort -n | tail -1)"
-CUTLINES="$(grep -c 'segments pub retires : *[1-9]' "$LOG" || true)"
+# Le self-test embarqué rejoue une playlist publicitaire au démarrage de
+# l'app. Sa ligne « playlist nettoyee 623 -> 328 ... 3 » ne prouve rien sur
+# un direct : elle est exclue des compteurs. Clé = horodatage + PID, les deux
+# lignes du self-test étant écrites dans la même milliseconde (leçon du 11/12 :
+# une capture sans direct rendait sinon « ANTI-PUB FONCTIONNEL »). Le PID est
+# lu par expression : logcat le colle à la parenthèse sur 5 chiffres
+# (« (13627) ») et l'espace sur 4 (« ( 9064) »).
+REAL="$(awk '
+    function pid_of(line,   s) {
+        if (match(line, /\( *[0-9]+\)/)) {
+            s = substr(line, RSTART, RLENGTH)
+            gsub(/[() ]/, "", s)
+            return s
+        }
+        return ""
+    }
+    NR == FNR {
+        if ($0 ~ /self-test : rejeu des fixtures/) fixture[$1 " " $2 " " pid_of($0)] = 1
+        next
+    }
+    # La fixture du self-test est connue (623 -> 328, 3 segments) : à exclure
+    # même si le marqueur a quitté le tampon ou si logcat décale de 1 ms.
+    /playlist nettoyee 623 -> 328 octets, segments pub retires : 3/ { next }
+    /playlist nettoyee/ && !(($1 " " $2 " " pid_of($0)) in fixture)
+' "$LOG" "$LOG")"
+CLEANED="$(printf '%s\n' "$REAL" | grep -c 'playlist nettoyee' || true)"
+CUTS="$(printf '%s\n' "$REAL" | grep -o 'segments pub retires : *[0-9]*' | sed 's/.*: *//' | awk '{s+=$1} END {printf "%d", s+0}')"
+MAXCUT="$(printf '%s\n' "$REAL" | grep -o 'segments pub retires : *[0-9]*' | sed 's/.*: *//' | sort -n | tail -1)"
+CUTLINES="$(printf '%s\n' "$REAL" | grep -c 'segments pub retires : *[1-9]' || true)"
 PROXYFAIL="$(grep -c 'proxy indisponible' "$LOG" || true)"
 # Sentinelle « marqueur pub inconnu » (PlaylistSanitizer.b()) : balises qui
 # ressemblent a un marqueur pub sans etre couvertes par une regle connue.
@@ -39,7 +64,7 @@ fi
 
 if [ "$CLEANED" -gt 0 ]; then
     echo "  🕒 premières coupures observées :"
-    grep 'segments pub retires : *[1-9]' "$LOG" | head -5 | sed 's/^/     /'
+    printf '%s\n' "$REAL" | grep 'segments pub retires : *[1-9]' | head -5 | sed 's/^/     /'
     echo ""
 fi
 

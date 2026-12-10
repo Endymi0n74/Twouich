@@ -205,6 +205,33 @@ fi
 L="$LOG_DIR/logcat-live-$(date +%d-%m).txt"
 [ -f "$L" ] && echo "   (append sur la capture existante : $L)"
 
+# Le self-test rejoue une playlist publicitaire au démarrage : sa ligne
+# « playlist nettoyee 623 -> 328 ... 3 » partage l'horodatage et le PID de
+# la ligne « self-test : rejeu des fixtures ». Elle ne doit pas compter comme
+# un direct (sinon un faux « retrait » s'affiche à t+30 s, leçon du 11/12).
+# Le PID est lu par expression : collé à la parenthèse sur 5 chiffres
+# (« (13627) »), précédé d'une espace sur 4 (« ( 9064) »).
+live_playlists() {
+    awk '
+        function pid_of(line,   s) {
+            if (match(line, /\( *[0-9]+\)/)) {
+                s = substr(line, RSTART, RLENGTH)
+                gsub(/[() ]/, "", s)
+                return s
+            }
+            return ""
+        }
+        NR == FNR {
+            if ($0 ~ /self-test : rejeu des fixtures/) fixture[$1 " " $2 " " pid_of($0)] = 1
+            next
+        }
+        # La fixture du self-test est connue (623 -> 328, 3 segments) : à exclure
+        # même si le marqueur a quitté le tampon ou si logcat décale de 1 ms.
+        /playlist nettoyee 623 -> 328 octets, segments pub retires : 3/ { next }
+        /playlist nettoyee/ && !(($1 " " $2 " " pid_of($0)) in fixture)
+    ' "$L" "$L"
+}
+
 start_capture() {
     # read -ra découpe sans globbing (le filtre contient *:S).
     read -r -a FILTER_ARGS <<< "$FILTER"
@@ -288,12 +315,12 @@ while [ "$SECONDS" -lt "$END" ]; do
     sleep "$REMAIN"
 
     CUR="$(wc -l < "$L" 2>/dev/null | tr -d ' ' || echo 0)"
-    CLEAN="$(grep -c 'playlist nettoyee' "$L" 2>/dev/null || true)"
-    CUTS="$(grep -c 'segments pub retires : *[1-9]' "$L" 2>/dev/null || true)"
+    CLEAN="$(live_playlists | grep -c 'playlist nettoyee' 2>/dev/null || true)"
+    CUTS="$(live_playlists | grep -c 'segments pub retires : *[1-9]' 2>/dev/null || true)"
     UNKNOWN="$(grep -c 'marqueur pub inconnu' "$L" 2>/dev/null || true)"
 
     if [ "${CUTS:-0}" -gt "$PREV_CUTS" ]; then
-        grep 'segments pub retires : *[1-9]' "$L" | tail -1 | sed 's/^/   🛑 retrait : /'
+        live_playlists | grep 'segments pub retires : *[1-9]' | tail -1 | sed 's/^/   🛑 retrait : /'
         PREV_CUTS="$CUTS"
     fi
     if [ "${UNKNOWN:-0}" -gt 0 ]; then

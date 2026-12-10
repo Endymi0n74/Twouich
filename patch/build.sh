@@ -73,13 +73,13 @@ if [ "$SKIP_SIGNING" != "1" ] && [ -z "$KEY_PASS" ]; then
     exit 1
 fi
 
-VERSION_CODE=176
-VERSION_NAME="v1.0.29"
-APK_NAME="Twouich_v1.0.29.apk"
+VERSION_CODE=177
+VERSION_NAME="v1.0.30"
+APK_NAME="Twouich_v1.0.30.apk"
 # Date AFFICHÉE dans la page « Nouveautés » embarquée — constante figée par
 # version, jamais la date du jour : sinon chaque rebuild change les octets du
 # livrable (build reproductible). À faire évoluer au prochain bump de version.
-VERSION_RELEASE_DATE="2026.11.09"
+VERSION_RELEASE_DATE="2026.12.10"
 
 echo "═══════════════════════════════════════════════"
 echo "  Twouich — build $VERSION_NAME ($VERSION_CODE)"
@@ -235,7 +235,9 @@ java -jar "$SIGNER" \
 SIGNED="dist/twouich_unsigned-aligned-signed.apk"
 [ -f "$SIGNED" ] || { echo "❌ APK signé introuvable ($SIGNED)"; exit 1; }
 mv -f "$SIGNED" "dist/$APK_NAME"
-rm -f "dist/$APK_NAME.idsig"
+# uber-apk-signer écrit sa signature détachée à côté du fichier TEMPORAIRE :
+# elle survit au renommage et revenait donc à chaque build (retrouvée le 10/12).
+rm -f "$SIGNED.idsig" "dist/$APK_NAME.idsig"
 
 echo "🔎 Vérification de la signature…"
 java -jar "$SIGNER" -y --verbose -a "dist/$APK_NAME" 2>&1 \

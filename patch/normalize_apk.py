@@ -54,7 +54,6 @@ import sys
 # EOCD (end of central directory) et signatures de structure ZIP.
 EOCD_SIG = b"PK\x05\x06"
 ZIP64_EOCD_SIG = b"PK\x06\x06"
-LFH_SIG = b"PK\x03\x04"  # local file header
 CDH_SIG = b"PK\x01\x02"  # central directory header
 DATA_DESCRIPTOR_FLAG = 0x0008
 

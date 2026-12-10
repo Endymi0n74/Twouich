@@ -77,6 +77,30 @@ EN_SECTION_RE = re.compile(r"^## What's new in (v[0-9][\w.]*)")
 # anglais resté sans traduction — c'est le trou qui a laissé README.en.md
 # glisser jusqu'en v1.0.20 pendant que le français avançait.
 WHATS_NEW_EN: dict[str, list[str]] = {
+    "v1.0.30": [
+        "**Maintenance release.** No app behaviour change: test tooling, "
+        "reproducibility and documentation. APK: `Twouich_v1.0.30.apk` "
+        "(SHA-256 in the release).",
+        "**One test list.** `patch/tests/tests.txt` replaces the copies "
+        "scattered across CI, the radar job, `test_script_paths.py` and "
+        "`AGENTS.md`. `run_tests.py --check` rejects an orphan test and any "
+        "workflow that names a test directly; `test_run_tests_check.py` proves "
+        "the guard fails then passes. CI runs 14 tests, without a device or "
+        "signing.",
+        "**Reproducibility in one command.** `patch/check-reproducible.sh` "
+        "copies the deliverable, rebuilds it, compares the bytes and checks "
+        "zipalign + v1/v2/v3 signatures; an unsigned build is refused. The "
+        "build also removes the `.idsig` left by uber-apk-signer.",
+        "**The self-test is no longer counted as an ad.** The analyzer and the "
+        "live counter exclude the `623 -> 328 … 3` fixture by timestamp and "
+        "PID — the measured drift is 1 ms. `test_analyzer.sh` covers the cases "
+        "(20/20); the 180 s run gives `0 playlist / 0 removal / 0 error` and "
+        "`❓ NO playlist cleaned`. The two traps (self-test, secure lock) are "
+        "documented in `TEST-DEVICE.md`.",
+        "**Script cleanup.** `patch/device-ui.sh` and `patch/normalize_apk.py` "
+        "lose dead code; the tests follow the single list. TV and phone "
+        "playback are unchanged.",
+    ],
     "v1.0.29": [
         "**The portrait video is back to full-width 16:9.** The “at least "
         "half the screen” attempt (a 1,356 px minimum with "

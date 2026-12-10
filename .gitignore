@@ -19,6 +19,10 @@ __pycache__/
 twouich_unsigned-aligned-signed.apk*
 dist/*.idsig
 
+# Les APK de dist/ sont des livrables locaux : la release GitHub porte l'asset.
+# v1.0.29 reste suivi par l'historique ; les builds suivants ne sont plus ajoutés.
+dist/*.apk
+
 # OS files
 .DS_Store
 Thumbs.db

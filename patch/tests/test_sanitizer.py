@@ -24,7 +24,6 @@ vers le lecteur (compteur figé à 8 pendant que la sortie grandissait de
 from __future__ import annotations
 
 import pathlib
-import re
 import sys
 
 AD_MARKER = "stitched-ad"

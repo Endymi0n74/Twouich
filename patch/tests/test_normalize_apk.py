@@ -37,7 +37,6 @@ import zlib
 
 HERE = pathlib.Path(__file__).resolve().parent
 NORMALIZE = HERE.parent / "normalize_apk.py"
-STAMP = b"\x00\x00\x21\x00"  # 1980-01-01 00:00:00, tel qu'écrit par le normaliseur
 
 for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):

@@ -633,12 +633,6 @@ screen_texts() {
     ui_dump | grep -oE 'text="[^"]{2,}"' | sed 's/^text="//; s/"$//' | sort -u
 }
 
-# L'écran contient-il ce texte ? La comparaison porte sur les attributs `text`
-# de l'arbre, **sous-chaîne acceptée** : les libellés TV sont souvent composites
-# (« Followed Channels (22) », « Radio Jeux vidéo Actualités … »), et exiger
-# l'égalité stricte ferait échouer une recette sur une virgule.
-screen_has() { screen_texts | grep -qF -- "$1"; }
-
 # Écarte une étape dont la sortie attendue était **déjà là** : le test passerait
 # sans rien prouver, ce qui est exactement le piège que `probe` évite pour le
 # canal (un signal qui ne distingue pas ce qu'il prétend distinguer).

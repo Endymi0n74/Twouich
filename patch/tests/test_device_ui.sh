@@ -62,7 +62,6 @@ OUT=""
 RC=0
 
 pass() { printf '  ✅ %s\n' "$1"; PASS=$((PASS + 1)); }
-fail() { printf '  ❌ %s\n' "$1"; printf '%s\n' "$OUT" | sed 's/^/       /'; FAIL=$((FAIL + 1)); }
 
 reset_state() { rm -rf "$STATE"; mkdir -p "$STATE"; }
 

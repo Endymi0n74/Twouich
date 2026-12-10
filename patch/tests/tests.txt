@@ -1,0 +1,41 @@
+# Liste unique des tests de Twouich.
+#
+# Lecteurs, une seule liste :
+#   - la CI (build)    : --check puis --scope ci
+#   - le job radar     : --check puis --scope radar
+#   - test_script_paths: portée `behaviour` (rejeu hors du répertoire courant)
+#   - AGENTS.md §5     : renvoie ici, ne recopie plus la liste
+#
+# Colonnes : portées (séparées par des virgules), puis la commande, jouée depuis
+# la racine du dépôt. Portées :
+#   ci         sans appareil, sans réseau, sans APK signé — joué aux deux jobs
+#   behaviour  rapide et sans état — rejoué depuis un répertoire étranger
+#   local      poste mainteneur : polices du mot-symbole, APK signé de dist/
+#   release    après le build signé, job release de la CI seulement
+#   device     appareil branché (adb) — jamais joué par la CI
+#   radar      harnais hors-réseau du job planifié radar.yml
+#
+# Ajouter un test ici est le seul geste : run_tests.py --check refuse un fichier
+# de test absent de cette liste, et tout workflow qui nommerait un test en direct.
+
+ci,behaviour    python patch/tests/test_sanitizer.py
+ci,behaviour    python patch/tests/test_smali_branches.py
+ci              python patch/tests/test_vaft.py
+ci,behaviour    python patch/tests/test_update_check.py
+ci              python patch/tests/test_script_paths.py
+ci,behaviour    python patch/tests/test_run_tests_check.py
+ci,behaviour,radar  python patch/tests/test_radar.py
+ci,behaviour    python patch/tests/test_normalize_apk.py
+ci              bash patch/tests/test_analyzer.sh
+ci              bash patch/tests/test_device_ui.sh
+ci,behaviour    python patch/tests/test_check_secrets.py
+ci,behaviour    python patch/check-secrets.py
+ci,behaviour    python patch/sync-readme.py --check
+ci,behaviour    python patch/tests/check_phone_geometry.py
+
+local           python patch/tests/test_brand.py
+local,release   python patch/tests/test_apk.py
+
+device          bash patch/test-selftest.sh
+device          bash patch/test-device.sh
+device          bash patch/test-live.sh

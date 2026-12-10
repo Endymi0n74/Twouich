@@ -166,19 +166,27 @@ def rules_python() -> None:
 
 
 # ── R4 : preuve comportementale ─────────────────────────────────────────────
-# Choisis pour couvrir shell et python, rester rapide (~11 s) et ne demander
-# ni appareil, ni build, ni réseau.
-BEHAVIOURAL: list[tuple[str, list[str | Path]]] = [
-    ("check-secrets.py", [sys.executable, ROOT / "patch" / "check-secrets.py"]),
-    ("sync-readme.py --check", [sys.executable, ROOT / "patch" / "sync-readme.py", "--check"]),
-    ("test_sanitizer.py", [sys.executable, ROOT / "patch" / "tests" / "test_sanitizer.py"]),
-    ("test_update_check.py", [sys.executable, ROOT / "patch" / "tests" / "test_update_check.py"]),
-    ("test_smali_branches.py", [sys.executable, ROOT / "patch" / "tests" / "test_smali_branches.py"]),
-    ("test_radar.py", [sys.executable, ROOT / "patch" / "tests" / "test_radar.py"]),
-    ("test_normalize_apk.py", [sys.executable, ROOT / "patch" / "tests" / "test_normalize_apk.py"]),
-    ("test_check_secrets.py", [sys.executable, ROOT / "patch" / "tests" / "test_check_secrets.py"]),
-    ("check_phone_geometry.py", [sys.executable, ROOT / "patch" / "tests" / "check_phone_geometry.py"]),
-]
+# Les commandes viennent de la liste unique (`tests.txt`, portée `behaviour`) :
+# la même source que la CI et que AGENTS.md §5, donc aucun test orphelin.
+# La portée est choisie pour couvrir shell et python, rester rapide (~11 s) et
+# ne demander ni appareil, ni build, ni réseau.
+def _behavioural() -> list[tuple[str, list[str | Path]]]:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from run_tests import read_manifest, split_command
+
+    entries: list[tuple[str, list[str | Path]]] = []
+    for _, scopes, command in read_manifest():
+        if "behaviour" not in scopes:
+            continue
+        # Chemins absolus et interpréteur résolus : R4 tourne hors du dépôt.
+        argv = split_command(command, absolute=True)
+        label = " ".join(Path(a).name if str(a).startswith(str(ROOT)) else a
+                         for a in argv[1:])
+        entries.append((label, argv))
+    return entries
+
+
+BEHAVIOURAL = _behavioural()
 
 
 def _posix_script(p: Path) -> tuple[str, str] | None:

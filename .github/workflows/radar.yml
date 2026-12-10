@@ -57,7 +57,11 @@ jobs:
       - name: Harnais hors-réseau (la logique anti-fuite doit être verte avant de sonder)
         shell: bash
         run: |
-          python patch/tests/test_radar.py
+          # Portée `radar` de la liste unique (patch/tests/tests.txt). --check
+          # vérifie la liste et refuse tout workflow qui nommerait un test en
+          # direct, celui-ci compris.
+          python patch/tests/run_tests.py --check
+          python patch/tests/run_tests.py --scope radar
 
       - name: Radar (verdict 1 = marqueur pub non couvert par les règles)
         id: radar
@@ -85,6 +89,9 @@ jobs:
             echo "une issue [radar-ads] est déjà ouverte — pas de doublon ($OPEN)"
             exit 0
           fi
+          # Miroir Python à compléter : patch/tests/test_sanitizer.py. Son nom
+          # n'est pas cité dans le corps de l'issue : --check refuse un test
+          # nommé en direct dans un workflow, même pour un message.
           {
             echo "Le radar quotidien a détecté un marqueur publicitaire que les règles du"
             echo "sanitizer ne couvrent pas (sentinelle du miroir, ou marqueur `stitched-ad`/"
@@ -99,6 +106,6 @@ jobs:
             echo "Procédure (AUDIT.md § 4.2 / § 4.4) : capturer la playlist brute (refetch"
             echo "GQL → usher → variante), ajouter la règle dans"
             echo "`patch/smali/com/twouich/adblock/PlaylistSanitizer.smali` et un cas figé"
-            echo "dans `patch/tests/test_sanitizer.py`, puis rebuild."
+            echo "dans le miroir Python du sanitizer, puis rebuild."
           } > /tmp/issue.md
           gh issue create --title "$TITLE" --body-file /tmp/issue.md

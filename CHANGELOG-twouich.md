@@ -1,5 +1,14 @@
 # Journal des modifications — Twouich
 
+## v1.0.30 — 10 décembre 2026
+
+> **Publié le 10 décembre 2026** (`versionCode 177`) : version de maintenance. Aucun changement de comportement de l'application ; outillage de test, reproductibilité et documentation. APK : `Twouich_v1.0.30.apk` (SHA-256 annoncé dans la release).
+
+- **Une seule liste de tests.** `patch/tests/tests.txt` remplace les copies dispersées dans la CI, le job radar, `test_script_paths.py` et `AGENTS.md`. `run_tests.py --check` refuse un test orphelin et tout workflow qui nommerait un test en direct ; `test_run_tests_check.py` prouve que ce garde échoue puis repasse. La CI joue 14 tests, sans appareil ni signature.
+- **La reproductibilité se vérifie en une commande.** `patch/check-reproducible.sh` copie le livrable, reconstruit, compare les octets et relit zipalign + signatures v1/v2/v3 ; un build non signé est refusé. Le build nettoie aussi le `.idsig` laissé par uber-apk-signer.
+- **Le self-test n'est plus compté comme une pub.** L'analyseur et le compteur live excluent la fixture `623 -> 328 … 3` par horodatage et PID — le décalage mesuré est de 1 ms. `test_analyzer.sh` couvre les cas (20/20) ; le run de 180 s rend `0 playlist / 0 retrait / 0 erreur` et `❓ AUCUNE playlist nettoyée`. Les deux pièges (self-test, verrou sécurisé) sont documentés dans `TEST-DEVICE.md`.
+- **Ménage des scripts.** `patch/device-ui.sh` et `patch/normalize_apk.py` perdent leur code mort ; les tests suivent la liste unique. Aucun changement du lecteur, de l'anti-pub, de l'interface TV ou téléphone.
+
 ## v1.0.29 — 9 novembre 2026
 
 > **Publié le 9 novembre 2026** (`versionCode 176`) : correctif du lecteur téléphone. APK publié : 11 323 517 o, SHA-256 `27f13bee1cb1c0457a86201f4c47491e4da9fc392e745c70099eafd76d706936`.
