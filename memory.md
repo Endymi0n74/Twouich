@@ -34,6 +34,8 @@ dans `DEVICE-JOURNAL.md`. Audit : `AUDIT.md`. Procédures terrain :
   `d3fc3e9f…` ; le rebuild local et l'asset servi sont identiques.
 - `update.json` décrit v1.0.31 (versionCode 178, `ReleaseDate`
   2026-12-11T15:05:08Z, `hasChangeLog: true`).
+- Clôture : `master` poussé, aucune modification en attente ; `work/`
+  nettoyé (8 K) ; `check-release.sh` vert le 11/12.
 - Tags : `v1.0.31`, `v1.0.30`, `v1.0.29`, `v1.0.28`, `v1.0.26`, `v1.0.25`.
   `v1.0.25` reste volontairement : miroir de l'APK amont du repli.
 
