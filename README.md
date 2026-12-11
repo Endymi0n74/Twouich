@@ -25,7 +25,7 @@ Client Android TV pour Twitch, avec filtrage local des marqueurs publicitaires S
 - **Une mauvaise clé ne peut plus publier.** `patch/build.sh` signe dans `work/build`, contrôle zipalign, les schémas v1+v2+v3 et `CERT_SHA256`, puis seulement ensuite remplace `dist/`. Une autre clé arrête le build (code 1) sans nouveau livrable ; l'APK déjà présent reste intact.
 - **Le dossier de travail se nettoie.** `patch/clean-work.sh` simule par défaut et supprime sur `--apply` ; `dist/`, `keys/`, `tools/` et les APK amont sont protégés. Test 73/73.
 - **`patch.py` est découpé.** Le CLI fait 127 lignes et appelle `patch/patchlib/` (`greffon`, `identite`, `telephone`, `controles`, `constants`, `common`). Le livrable garde ses octets.
-- **`dist/` se vérifie d'un bloc.** `patch/check-dist.sh` relit la signature de chaque APK puis le compare à l'asset de sa release (4/4). Test hors ligne 27/27 ; le garde de signature est couvert par 37/37.
+- **`dist/` se vérifie d'un bloc.** `patch/check-dist.sh` relit la signature de chaque APK puis le compare à l'asset de sa release (5/5). Test hors ligne 27/27 ; le garde de signature est couvert par 37/37.
 
 ## Installation
 

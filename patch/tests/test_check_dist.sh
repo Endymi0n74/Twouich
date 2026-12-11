@@ -41,6 +41,13 @@ cp -- "$SCRIPT" "$REPO/patch/check-dist.sh" || {
     echo "❌ impossible de copier $SCRIPT" >&2
     exit 1
 }
+# Le script source le module de signature commun : il doit vivre dans le faux
+# dépôt au même chemin relatif que dans le vrai.
+mkdir -p "$REPO/patch/lib"
+cp -- "$ROOT/patch/lib/verify_signature.sh" "$REPO/patch/lib/verify_signature.sh" || {
+    echo "❌ impossible de copier patch/lib/verify_signature.sh" >&2
+    exit 1
+}
 printf 'CERT_SHA256="c6a1109a473963c8cf7013e2d692d2d79891c5dc1306f5e3ff61d100a4cffb13"\n' \
     > "$REPO/patch/build.sh"
 APK="$DIST/Twouich_v9.9.9.apk"
@@ -263,7 +270,7 @@ echo ""
 echo "═══ 9. certificat différent"
 FAKE_SIGN_CERT=0000000000000000000000000000000000000000000000000000000000000000 run_check match
 expect_rc "certificat différent : code 1" 1
-expect_contains "certificat différent : le message le dit" "certificat inattendu"
+expect_contains "certificat différent : le message le dit" "certificat de signature inattendu"
 
 echo ""
 LEFT="$(find "$REPO/work" -mindepth 1 -maxdepth 1 -type d -name 'check-dist.*' 2>/dev/null | wc -l | tr -d '[:space:]')"

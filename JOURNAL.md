@@ -42,7 +42,10 @@ comportement de l'application.
   puis a publié l'APK et `changelog.html` et contrôlé les octets servis.
   `check-dist.sh --check` rend 5/5.
 - **Ordre tenu.** `update.json` est poussé après la release, avec
-  `ReleaseDate` 2026-12-11T15:05:08Z ; `check-release.sh` doit passer.
+  `ReleaseDate` 2026-12-11T15:05:08Z ; `check-release.sh` passe.
+- **Garde unifié.** `patch/lib/verify_signature.sh` est la seule
+  implémentation : `build.sh`, `check-dist.sh` et `check-reproducible.sh`
+  la sourcent. Rebuild réel : mêmes octets `d3fc…`, certificat vérifié.
 
 ## Repli baseline (clone neuf / CI) — réparé le 24/10 au soir
 

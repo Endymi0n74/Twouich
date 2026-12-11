@@ -178,6 +178,8 @@ pas ce tableau.
    1 645 lignes et sert toutes les étapes.
 4. **Découper `controles.verify()`** (497 lignes) en contrôles nommés,
    pour les tester par morceaux.
+5. **Factoriser les faux `java`** de `test_verify_signature.sh` et
+   `test_check_dist.sh` (~70 lignes communes) dans une fixture partagée.
 
 ## Ressources
 
@@ -193,7 +195,7 @@ pas ce tableau.
 ## Renvois
 
 - Historique daté : `JOURNAL.md` — repli baseline, releases v1.0.25 à
-  v1.0.30, nettoyages, table `dist/`, découpage et preuve finale.
+  v1.0.31, nettoyages, table `dist/`, découpage et preuve finale.
 - Campagnes appareil : `DEVICE-JOURNAL.md`.
 - Audit et leçons de mesure : `AUDIT.md`.
 - Procédures de test terrain : `TEST-DEVICE.md`.

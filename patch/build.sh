@@ -234,11 +234,9 @@ EOF
     exit 0
 fi
 echo "🔐 Alignement + signature…"
-# Nettoyage des restes des anciens builds (le signer écrivait dans dist/).
 # Le livrable final n'est PAS supprimé avant le contrôle : si la clé est
-# mauvaise, l'APK déjà publié localement reste intact.
-rm -f "dist/twouich_unsigned-aligned-signed.apk" \
-    "dist/twouich_unsigned-aligned-signed.apk.idsig" "dist/$APK_NAME.idsig"
+# mauvaise, l'APK déjà publié localement reste intact. La signature et ses
+# restes vivent dans work/build ; sign_and_verify_apk les nettoie.
 
 # Signature dans work/build, puis contrôle du certificat AVANT de remplacer
 # dist/. Une mauvaise clé ne produit aucun nouveau livrable et la CI signée

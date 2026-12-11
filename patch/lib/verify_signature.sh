@@ -11,10 +11,12 @@
 # Aucune variable globale n'est lue : chaque fonction reçoit ses arguments.
 # ═══════════════════════════════════════════════════════════════════════
 
-# verify_signed_apk <apk> <signer.jar> <empreinte attendue>
+# verify_signed_apk <apk> <signer.jar> <empreinte attendue> [tmpdir java]
 # Sortie : 0 si zipalign, v1+v2+v3 et le certificat concordent ; 1 sinon.
+# <tmpdir> garde les fichiers temporaires de Java dans le dépôt (check-dist).
 verify_signed_apk() {
-    local apk="${1:-}" signer="${2:-}" expected="${3:-}" out cert
+    local apk="${1:-}" signer="${2:-}" expected="${3:-}" tmpdir="${4:-}"
+    local out cert java_tmp=()
     if [ -z "$apk" ] || [ ! -f "$apk" ]; then
         echo "❌ APK à vérifier introuvable : ${apk:-<vide>}"
         return 1
@@ -28,7 +30,8 @@ verify_signed_apk() {
         return 1
     fi
 
-    if ! out="$(java -jar "$signer" -y --verbose -a "$apk" 2>&1)"; then
+    [ -n "$tmpdir" ] && java_tmp=("-Djava.io.tmpdir=$tmpdir")
+    if ! out="$(java "${java_tmp[@]}" -jar "$signer" -y --verbose -a "$apk" 2>&1)"; then
         echo "❌ le vérificateur de signature échoue pour $apk"
         printf '%s\n' "$out" | tail -5 | sed 's/^/   /'
         return 1

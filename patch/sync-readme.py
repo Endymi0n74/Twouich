@@ -90,7 +90,7 @@ WHATS_NEW_EN: dict[str, list[str]] = {
         "`patch/patchlib/` (`greffon`, `identite`, `telephone`, `controles`, "
         "`constants`, `common`). The deliverable keeps its bytes.",
         "**`dist/` is checked in one go.** `patch/check-dist.sh` re-reads each "
-        "APK signature then compares it with the asset of its release (4/4). "
+        "APK signature then compares it with the asset of its release (5/5). "
         "The offline test is 27/27; the signature guard is covered by 37/37.",
     ],
     "v1.0.30": [

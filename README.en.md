@@ -25,7 +25,7 @@ Android TV client for Twitch, with local filtering of SSAI ad markers, VOD un-mu
 - **A wrong key can no longer publish.** `patch/build.sh` signs in `work/build`, checks zipalign, the v1+v2+v3 schemes and `CERT_SHA256`, and only then replaces `dist/`. Another key stops the build (code 1) with no new deliverable; the APK already present stays intact.
 - **The work folder can be cleaned.** `patch/clean-work.sh` simulates by default and deletes on `--apply`; `dist/`, `keys/`, `tools/` and the upstream APKs are protected. Test 73/73.
 - **`patch.py` is split.** The CLI is 127 lines and calls `patch/patchlib/` (`greffon`, `identite`, `telephone`, `controles`, `constants`, `common`). The deliverable keeps its bytes.
-- **`dist/` is checked in one go.** `patch/check-dist.sh` re-reads each APK signature then compares it with the asset of its release (4/4). The offline test is 27/27; the signature guard is covered by 37/37.
+- **`dist/` is checked in one go.** `patch/check-dist.sh` re-reads each APK signature then compares it with the asset of its release (5/5). The offline test is 27/27; the signature guard is covered by 37/37.
 
 ## Installation
 

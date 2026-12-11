@@ -7,8 +7,8 @@
 # Un seul appel. La référence est copiée AVANT tout build — patch/build.sh
 # remplace dist/<APK> seulement après signature vérifiée, donc comparer après
 # coup comparerait le fichier à lui-même. Puis : rebuild signé, comparaison
-# octet pour octet, et relecture de « zipalign verified » et
-# « signature verified [v1, v2, v3] » dans la sortie d'uber-apk-signer.
+# octet pour octet, et vérification de la signature par le module commun
+# (zipalign, v1+v2+v3 et certificat Twouich).
 #
 # SKIP_SIGNING est ignoré : sans signature, build.sh laisse dist/ intact et la
 # comparaison ne prouverait rien (faux vert mesuré le 10/12).
@@ -30,6 +30,14 @@ cd "$ROOT"
 
 APK_NAME="$(sed -n 's/^APK_NAME=//p' patch/build.sh | head -1 | tr -d '"')"
 [ -n "$APK_NAME" ] || { echo "❌ APK_NAME introuvable dans patch/build.sh"; exit 1; }
+CERT_SHA256="$(sed -nE 's/^CERT_SHA256="([0-9a-f]{64})"\r*$/\1/p' patch/build.sh | head -1)"
+[ -n "$CERT_SHA256" ] || { echo "❌ CERT_SHA256 introuvable dans patch/build.sh"; exit 1; }
+# shellcheck source=lib/verify_signature.sh
+if [ ! -f patch/lib/verify_signature.sh ] \
+        || ! source patch/lib/verify_signature.sh; then
+    echo "❌ module de vérification de signature introuvable"
+    exit 1
+fi
 DIST="dist/$APK_NAME"
 REFERENCE="${1:-$DIST}"
 CUSTOM_REFERENCE=0
@@ -95,22 +103,10 @@ fi
 echo "✅ octets identiques : $NEW_SHA"
 
 echo "🔎 zipalign + signature…"
-LOG="$WORK/signer.log"
-if ! java -jar tools/uber-apk-signer.jar -y --verbose -a "$DIST" > "$LOG" 2>&1; then
-    echo "❌ vérification de signature en échec :"
-    tail -20 "$LOG"
-    exit 1
-fi
-if ! grep -q "zipalign verified" "$LOG"; then
-    echo "❌ zipalign non vérifié :"
-    tail -20 "$LOG"
-    exit 1
-fi
-if ! grep -q 'signature verified \[v1, v2, v3\]' "$LOG"; then
-    echo "❌ schémas de signature incomplets (v1, v2 et v3 attendus) :"
-    tail -20 "$LOG"
+if ! verify_signed_apk "$DIST" tools/uber-apk-signer.jar "$CERT_SHA256"; then
+    echo "❌ vérification de signature en échec"
     exit 1
 fi
 
 echo
-echo "✅ reproductible : zipalign + signature v1, v2, v3, octets identiques à la référence."
+echo "✅ reproductible : signature et certificat vérifiés, octets identiques à la référence."

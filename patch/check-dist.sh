@@ -77,6 +77,15 @@ CERT_EXPECTED="$(sed -nE 's/^CERT_SHA256="([0-9a-f]{64})"\r*$/\1/p' patch/build.
     exit 1
 }
 
+# La vérification elle-même vit dans patch/lib/verify_signature.sh : une seule
+# implémentation pour build.sh, check-dist.sh et check-reproducible.sh.
+# shellcheck source=lib/verify_signature.sh
+if [ ! -f "$ROOT/patch/lib/verify_signature.sh" ] \
+        || ! source "$ROOT/patch/lib/verify_signature.sh"; then
+    echo "❌ module de vérification de signature introuvable" >&2
+    exit 1
+fi
+
 cleanup() {
     if [ -n "${TMP:-}" ] && [ -d "$TMP" ]; then
         rm -rf -- "$TMP"
@@ -96,37 +105,15 @@ ensure_tmp() {
 }
 
 verify_signature() { # verify_signature <apk> <nom>
-    local apk="$1" name="$2" out rc cert
+    local apk="$1" name="$2"
     if ! ensure_tmp; then
         ko "$name : dossier temporaire indisponible pour la signature"
         return 1
     fi
-    out="$(java -Djava.io.tmpdir="$TMP" -jar "$SIGNER" -y --verbose -a "$apk" 2>&1)"
-    rc=$?
-    if [ "$rc" -ne 0 ]; then
-        ko "$name : le vérificateur de signature échoue"
-        printf '%s\n' "$out" | grep -Ei 'does not verify|error|failed' | head -3 | sed 's/^/     /'
+    if ! verify_signed_apk "$apk" "$SIGNER" "$CERT_EXPECTED" "$TMP"; then
+        ko "$name : signature refusée"
         return 1
     fi
-    if ! printf '%s\n' "$out" | grep -q 'zipalign verified'; then
-        ko "$name : zipalign non vérifié"
-        return 1
-    fi
-    if ! printf '%s\n' "$out" | grep -Fq 'signature verified [v1, v2, v3]'; then
-        ko "$name : schémas de signature incomplets (v1, v2, v3 attendus)"
-        printf '%s\n' "$out" | grep -F 'signature verified' | head -2 | sed 's/^/     /'
-        return 1
-    fi
-    cert="$(printf '%s\n' "$out" | sed -nE 's/^[[:space:]]*SHA256: ([0-9a-f]{64}).*/\1/p' | head -1)"
-    if [ -z "$cert" ]; then
-        ko "$name : empreinte du certificat illisible"
-        return 1
-    fi
-    if [ "$cert" != "$CERT_EXPECTED" ]; then
-        ko "$name : certificat inattendu ($cert, attendu $CERT_EXPECTED)"
-        return 1
-    fi
-    ok "signature v1+v2+v3 et zipalign vérifiés — certificat Twouich $cert"
     return 0
 }
 
