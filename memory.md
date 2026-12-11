@@ -12,10 +12,10 @@ dans `DEVICE-JOURNAL.md`. Audit : `AUDIT.md`. Procédures terrain :
   SHA-256 `578da49bcab05b1bf0448bbf638f88af71ad7188052cd65c3319093ee5b151b0`).
   Replis : `work/upstream/beta_144.apk`, puis l'asset `beta_144.apk` de la
   release v1.0.25. Même empreinte pour les trois.
-- Sortie : `dist/Twouich_v1.0.30.apk` — 11 323 517 o, SHA-256
-  `ecfccb9d8418b5f58bcd9b9905b8a2caa5ddf3e792f8d19a47b4a164fea2981d`,
-  signé v1+v2+v3, versionCode 177. `v1.0.30` est local et ignoré par git ;
-  `v1.0.25`, `v1.0.28` et `v1.0.29` sont suivis.
+- Sortie : `dist/Twouich_v1.0.31.apk` — 11 323 517 o, SHA-256
+  `d3fc3e9f29551d2226889e00a5f6889f46797e11c3589fc42f7bfe6f65d4c41b`,
+  signé v1+v2+v3, versionCode 178. `v1.0.30` et `v1.0.31` sont locaux et
+  ignorés par git ; `v1.0.25`, `v1.0.28` et `v1.0.29` sont suivis.
 - Outils : `tools/apktool-3.0.3.jar`, `tools/uber-apk-signer.jar`
   (téléchargés par `build.sh`, ignorés).
 - Clé : `keys/twouich.keystore`, alias `twouich-dev`, mot de passe dans
@@ -28,13 +28,13 @@ dans `DEVICE-JOURNAL.md`. Audit : `AUDIT.md`. Procédures terrain :
 
 ## Version courante
 
-- `v1.0.30` — versionCode 177 — 10 décembre 2026.
-- Release : https://github.com/Endymi0n74/Twouich/releases/tag/v1.0.30
-- APK publié : `Twouich_v1.0.30.apk`, 11 323 517 o, SHA-256
-  `ecfccb9d…` ; le rebuild local et l'asset servi sont identiques.
-- `update.json` décrit v1.0.30 (versionCode 177, `ReleaseDate`
-  2026-12-11T00:03:11Z, `hasChangeLog: true`).
-- Tags : `v1.0.30`, `v1.0.29`, `v1.0.28`, `v1.0.26`, `v1.0.25`.
+- `v1.0.31` — versionCode 178 — 11 décembre 2026.
+- Release : https://github.com/Endymi0n74/Twouich/releases/tag/v1.0.31
+- APK publié : `Twouich_v1.0.31.apk`, 11 323 517 o, SHA-256
+  `d3fc3e9f…` ; le rebuild local et l'asset servi sont identiques.
+- `update.json` décrit v1.0.31 (versionCode 178, `ReleaseDate`
+  2026-12-11T15:05:08Z, `hasChangeLog: true`).
+- Tags : `v1.0.31`, `v1.0.30`, `v1.0.29`, `v1.0.28`, `v1.0.26`, `v1.0.25`.
   `v1.0.25` reste volontairement : miroir de l'APK amont du repli.
 
 ## Architecture
@@ -87,7 +87,7 @@ pas ce tableau.
   `sync-readme --check` passent ; `check-secrets` : 143 fichiers, 0 secret.
 - **APK de `dist/`** : `bash patch/check-dist.sh --check` vérifie la signature
   (zipalign, v1+v2+v3, certificat attendu) puis compare chaque APK à l'asset
-  de sa release (4/4 identiques et signés le 11/12).
+  de sa release (5/5 identiques et signés le 11/12).
 - **Test hors ligne de `check-dist.sh`** : `test_check_dist.sh` (27/27)
   remplace `curl` et `java` par des faux exécutables ; couvre l'asset identique,
   la signature incomplète, le vérificateur en échec, le certificat différent,
@@ -133,7 +133,8 @@ pas ce tableau.
 
 - `dist/` est l'historique local des livrables publiés, pas un dossier de
   sortie. Il ne contient que des APK identiques à un asset de release.
-- Quatre APK : v1.0.25, v1.0.28, v1.0.29 (suivis), v1.0.30 (local, ignoré).
+- Cinq APK : v1.0.25, v1.0.28, v1.0.29 (suivis), v1.0.30 et v1.0.31
+  (locaux, ignorés).
 - Le livrable courant de `build.sh` doit rester présent ; aucun
   intermédiaire ni APK non signé n'y a sa place.
 - Aucun retrait sans décision explicite : il couvre une suppression

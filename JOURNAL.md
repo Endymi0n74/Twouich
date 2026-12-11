@@ -14,8 +14,35 @@ traces ; ils ne remplacent pas l'état courant.
 
 Repères : 24/10 (repli baseline, v1.0.25, v1.0.26) · 25/10 (RETOUR,
 v1.0.28) · 09/11 (lecteur, PiP, v1.0.29) · 10/12 (nettoyage, tests,
-reproductibilité) · 11/12 (v1.0.30, caches, `dist/`, découpage, preuve
-finale).
+reproductibilité) · 11/12 (v1.0.30 et v1.0.31, caches, `dist/`, découpage,
+preuve finale).
+
+## v1.0.31 — 11 décembre 2026 : dernière release de maintenance
+
+Tag `v1.0.31` sur `bf062f4` (`versionCode 178`). Aucun changement de
+comportement de l'application.
+
+- **Garde de signature.** `patch/build.sh` signe dans `work/build`, contrôle
+  zipalign, v1+v2+v3 et `CERT_SHA256`, puis seulement ensuite remplace
+  `dist/`. Une autre clé sort en code 1, ne produit aucun livrable et laisse
+  l'ancien intact (`patch/lib/verify_signature.sh`, `test_verify_signature`
+  37/37).
+- **Découpage de `patch.py`.** Le CLI fait 127 lignes et appelle
+  `patch/patchlib/` (`greffon`, `identite`, `telephone`, `controles`,
+  `constants`, `common`). Le livrable garde ses octets.
+- **Nettoyage et contrôle.** `patch/clean-work.sh` (simulation par défaut,
+  test 73/73) et `patch/check-dist.sh` (signature + asset de chaque APK,
+  test 27/27).
+- **Mesures.** `--check` 23 entrées / 20 fichiers / 17 scripts ; `--scope ci`
+  17/17 ; smali 90/90 ; chemins 78/78 ; secrets 143 fichiers, 0 secret ;
+  `sync-readme --check` vert.
+- **Livrable.** `Twouich_v1.0.31.apk`, 11 323 517 o, SHA-256
+  `d3fc3e9f29551d2226889e00a5f6889f46797e11c3589fc42f7bfe6f65d4c41b`.
+  La CI signée a reconstruit les mêmes octets sur Linux (run `48809476867`),
+  puis a publié l'APK et `changelog.html` et contrôlé les octets servis.
+  `check-dist.sh --check` rend 5/5.
+- **Ordre tenu.** `update.json` est poussé après la release, avec
+  `ReleaseDate` 2026-12-11T15:05:08Z ; `check-release.sh` doit passer.
 
 ## Repli baseline (clone neuf / CI) — réparé le 24/10 au soir
 
