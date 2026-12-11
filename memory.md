@@ -389,3 +389,4 @@ Captures et journaux : non conservés (`work/` est jetable) ; les mesures ci-des
 - CI : run tag [48677782716](https://github.com/Endymi0n74/Twouich/actions/runs/48677782716) vert — build signé, tests `ci` + `release`, publication de l'APK et de `changelog.html`, octets servis vérifiés.
 - APK publié : 11 323 517 octets, SHA-256 `ecfccb9d8418b5f58bcd9b9905b8a2caa5ddf3e792f8d19a47b4a164fea2981d` ; le rebuild local et l'asset servi sont identiques.
 - `update.json` annoncé après la publication (`ReleaseDate` exacte `2026-12-11T00:03:11Z`).
+- `check-release.sh` : **4/4 vert** après le push de l'annonce — `update.json` → tag → assets → octets servis ; SHA local = servi (`ecfccb…`).
