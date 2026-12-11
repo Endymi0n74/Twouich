@@ -5,17 +5,17 @@
 - `cd D:/Codex/Twouich && bash patch/build.sh`
 - APK amont : `work/upstream/beta_144.apk` (SHA-256 `578da49bcab05b1bf0448bbf638f88af71ad7188052cd65c3319093ee5b151b0`)
 - APK de référence, par ordre de préférence : `patch/upstream/beta_144.apk` (**versionné dans le dépôt** — un clone construit hors ligne), puis `work/upstream/beta_144.apk`, puis le miroir de la release v1.0.25. Une seule empreinte pour les trois : `578da49bcab05b1bf0448bbf638f88af71ad7188052cd65c3319093ee5b151b0`
-- Sortie : `dist/Twouich_v1.0.29.apk` — 9/11, correctif du lecteur téléphone : 11 323 517 octets, SHA-256 `27f13bee1cb1c0457a86201f4c47491e4da9fc392e745c70099eafd76d706936`, signé v1+v2+v3 (versionCode 176). Deux builds successifs du même arbre donnent la même empreinte.
+- Sortie : `dist/Twouich_v1.0.30.apk` — 10/12, version de maintenance : 11 323 517 octets, SHA-256 `ecfccb9d8418b5f58bcd9b9905b8a2caa5ddf3e792f8d19a47b4a164fea2981d`, signé v1+v2+v3 (versionCode 177). Deux builds successifs du même arbre donnent la même empreinte ; l'APK v1.0.29 reste dans `dist/`.
 - outils : `tools/apktool-3.0.3.jar`, `tools/uber-apk-signer.jar` (téléchargés par build.sh, ignorés par .gitignore)
 - clé : `keys/twouich.keystore`, alias `twouich-dev`, mot de passe dans `KEY_PASS` (jamais écrit, ignoré par .gitignore)
 
 ## Version courante
 
-- `v1.0.29` — versionCode 176 — 9 novembre 2026
-- release : https://github.com/Endymi0n74/Twouich/releases/tag/v1.0.29
-- APK publié : `Twouich_v1.0.29.apk`, 11 323 517 octets, SHA-256 `27f13bee1cb1c0457a86201f4c47491e4da9fc392e745c70099eafd76d706936`
-- `update.json` pointe vers v1.0.29 (versionCode 176, `hasChangeLog: true`)
-- tags existants : `v1.0.29`, `v1.0.28`, `v1.0.26` et `v1.0.25` — `v1.0.25` est **conservé volontairement**, c'est la source du repli `BASELINE_URL` de `patch/build.sh` (un clone neuf n'a plus l'APK amont)
+- `v1.0.30` — versionCode 177 — 10 décembre 2026
+- release : https://github.com/Endymi0n74/Twouich/releases/tag/v1.0.30
+- APK publié : `Twouich_v1.0.30.apk`, 11 323 517 octets, SHA-256 `ecfccb9d8418b5f58bcd9b9905b8a2caa5ddf3e792f8d19a47b4a164fea2981d`
+- `update.json` pointe vers v1.0.30 (versionCode 177, `ReleaseDate` 2026-12-11T00:03:11Z, `hasChangeLog: true`)
+- tags existants : `v1.0.30`, `v1.0.29`, `v1.0.28`, `v1.0.26` et `v1.0.25` — `v1.0.25` est **conservé volontairement**, c'est la source du repli `BASELINE_URL` de `patch/build.sh` (un clone neuf n'a plus l'APK amont)
 
 ## Repli baseline (clone neuf / CI) — réparé le 24/10 au soir
 
@@ -382,3 +382,10 @@ Captures et journaux : non conservés (`work/` est jetable) ; les mesures ci-des
 3. **Journal de session formaté** : `memory.md` dépasse 300 lignes et référence des traces disparues
    (`work/device-test/`, `work/smoke_*`). Déplacer l'historique daté dans `JOURNAL.md` garderait
    `memory.md` comme état courant, ce qu'il prétend être.
+
+## Release v1.0.30 (10-11/12/2026)
+
+- Version de maintenance : aucun changement de comportement de l'application.
+- CI : run tag [48677782716](https://github.com/Endymi0n74/Twouich/actions/runs/48677782716) vert — build signé, tests `ci` + `release`, publication de l'APK et de `changelog.html`, octets servis vérifiés.
+- APK publié : 11 323 517 octets, SHA-256 `ecfccb9d8418b5f58bcd9b9905b8a2caa5ddf3e792f8d19a47b4a164fea2981d` ; le rebuild local et l'asset servi sont identiques.
+- `update.json` annoncé après la publication (`ReleaseDate` exacte `2026-12-11T00:03:11Z`).
