@@ -30,7 +30,7 @@ Ce fichier vérifie donc l'artefact :
 
 Contrôle négatif (l'artefact d'origine doit être refusé) :
 
-    python patch/tests/test_apk.py --apk work/upstream/beta_144.apk
+    python patch/tests/test_apk.py --apk patch/upstream/beta_144.apk
 """
 from __future__ import annotations
 
@@ -119,7 +119,7 @@ FIREBASE_TRACE = (
 # générateur change le texte, ce test échoue et force à traiter les deux côtés.
 CHAT_HINT = "Envoyer un message"
 # Sous-type specialUse exigé par Android 14+ pour les services sans usage
-# standard. Volontairement recopié de SPECIAL_USE_SUBTYPE (patch/patch.py).
+# standard. Volontairement recopié de SPECIAL_USE_SUBTYPE (patch/patchlib/constants.py).
 SPECIAL_USE_SUBTYPE = "Twitch event notifications, polled continuously while enabled by the user"
 PAGES = ("assets/S0undTV_about.html", "assets/S0undTV_changelog.html")
 
@@ -131,7 +131,7 @@ def check(name: str, condition: bool, detail: str = "") -> bool:
 
 # Contrôle négatif : lancé sur l'APK d'origine de S0undTV, ce test doit échouer sur
 # les visuels et sur le nom d'affichage — c'est ce qui montre qu'il discrimine :
-#   python patch/tests/test_apk.py --apk work/upstream/beta_144.apk
+#   python patch/tests/test_apk.py --apk patch/upstream/beta_144.apk
 
 
 def skip_check(name: str, detail: str) -> bool:
@@ -615,13 +615,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Vérifie l'APK livré")
     parser.add_argument("--apk", type=pathlib.Path, default=DEFAULT_APK)
     parser.add_argument("--upstream", type=pathlib.Path,
-                        default=ROOT / "work" / "upstream" / "beta_144.apk",
-                        help="APK d'amont : la source de verite des layouts TV")
+                        default=ROOT / "patch" / "upstream" / "beta_144.apk",
+                        help="APK d'amont versionné : la source de verite des layouts TV")
     args = parser.parse_args()
 
     apk: pathlib.Path = args.apk if args.apk.is_absolute() else ROOT / args.apk
-    # L'amont est la reference des layouts TV : c'est build.sh qui le
-    # telecharge (work/upstream/) et qui verifie son SHA-256.
+    # L'amont est la reference des layouts TV : le depot le versionne dans
+    # patch/upstream/ (build.sh verifie son SHA-256 et prefere cette copie).
     upstream: pathlib.Path = (args.upstream if args.upstream.is_absolute()
                               else ROOT / args.upstream)
     if not apk.is_file():

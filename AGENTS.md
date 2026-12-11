@@ -1,7 +1,7 @@
 # AGENTS.md — Twouich
 
 Instructions pour tout agent (IA ou humain) qui travaille dans ce dépôt.
-Contexte détaillé : `memory.md`. Audit : `AUDIT.md`. Procédures terrain : `TEST-DEVICE.md`.
+État courant : `memory.md`. Historique daté : `JOURNAL.md`. Audit : `AUDIT.md`. Procédures terrain : `TEST-DEVICE.md`. Campagnes appareil datées : `DEVICE-JOURNAL.md`.
 
 ## Canary
 - Commence chaque réponse par « Stephane, ». Sans exception, y compris pour les réponses courtes et les résumés d'outils.
@@ -16,7 +16,7 @@ Contexte détaillé : `memory.md`. Audit : `AUDIT.md`. Procédures terrain : `TE
 ## 2. Règles d'or
 1. **Aucun commit, push, release ou tag** sans demande explicite. Le travail reste sur disque.
 2. **`patch/` est la source de vérité.** `work/` est jetable et régénéré par `patch/build.sh`. Ne jamais l'éditer à la main.
-3. **Ne jamais versionner** `keys/`, `dist/`, `tools/`, `work/` (voir `.gitignore`). La clé `keys/twouich.keystore` est irremplaçable : sans elle, aucune mise à jour ne s'installe par-dessus la version déployée.
+3. **Ne jamais versionner** `keys/`, `tools/`, `work/` (voir `.gitignore`). `dist/` est l'historique local des livrables publiés : chaque APK qui s'y trouve doit être identique à un asset de release (SHA-256 vérifié) ; les trois APK déjà suivis (v1.0.25, v1.0.28, v1.0.29) restent dans git, tout nouvel APK est ignoré et reste local. La clé `keys/twouich.keystore` est irremplaçable : sans elle, aucune mise à jour ne s'installe par-dessus la version déployée.
 4. **Ne jamais changer** : le nom de paquet `com.s0und.s0undtv`, la clé de signature, ni baisser le `versionCode`. Ces changements cassent les mises à jour ou sont refusés par Android et l'updater.
 5. Les valeurs figées (SHA-256 upstream, `versionCode`, `versionName`, nom du livrable) vivent dans `patch/build.sh`. Ne les duplique nulle part, sauf dans `update.json` si le schéma l'exige.
 
@@ -47,30 +47,38 @@ Les formes à deux registres (`if-le v4, v3`, `if-ge v2, v3`) sont littérales.
 bash patch/build.sh   # APK upstream → apktool d → patch.py → apktool b → zipalign → signature v1+v2+v3
 ```
 - Outils requis dans `tools/` : `apktool-3.0.3.jar`, `uber-apk-signer.jar`.
-- `patch.py` pose deux points d'accroche (`z3/u$b.a()` et `MainApp.onCreate()`). Si l'un disparaît dans une beta, le script s'arrête : c'est voulu.
-- `patch.py` **échoue bruyamment** si un motif upstream a changé. Ne jamais assouplir le motif pour faire taire l'erreur : c'est le signal qu'une nouvelle beta demande d'adapter le patch.
-- **Identité visuelle** : ne jamais retoucher un visuel dans `work/decoded/res/`. Modifie `patch/branding/make_brand.py`, réémets les assets (`python patch/branding/make_brand.py emit`), et laisse `patch.py` les recopier. Les six captures du tutoriel ne se recadrent ni ne s'éditent (`patch/branding/tutorial/`).
+- **Certificat** : `build.sh` signe dans `work/build`, vérifie zipalign, v1+v2+v3 et `CERT_SHA256`, puis seulement ensuite remplace `dist/`. Une clé différente arrête le build (code 1) sans nouveau livrable ; l'ancien reste intact.
+- Le détail des étapes vit dans `patch/patchlib/` : `greffon.py`, `identite.py`, `telephone.py`, `controles.py` (constantes et utilitaires partagés dans `constants.py` et `common.py`). `patch.py` ne garde que le CLI et l'ordre des étapes : un ajout va dans l'étape concernée, pas dans `patch.py`.
+- `patch.py` (via `patchlib/greffon.py`) pose deux points d'accroche (`z3/u$b.a()` et `MainApp.onCreate()`). Si l'un disparaît dans une beta, le script s'arrête : c'est voulu.
+- Les étapes de `patch/patchlib/` **échouent bruyamment** si un motif upstream a changé. Ne jamais assouplir le motif pour faire taire l'erreur : c'est le signal qu'une nouvelle beta demande d'adapter le patch.
+- **Identité visuelle** : ne jamais retoucher un visuel dans `work/decoded/res/`. Modifie `patch/branding/make_brand.py`, réémets les assets (`python patch/branding/make_brand.py emit`), et laisse `patchlib/identite.py` les recopier. Les six captures du tutoriel ne se recadrent ni ne s'éditent (`patch/branding/tutorial/`).
 - **Secrets** : les identifiants de signature sont lus depuis `keys/keystore.properties` (ignoré par git) ou `KEY_PASS`. Le build s'arrête s'il ne les trouve pas. Le dépôt est public : un mot de passe de clé qui circule permet de signer une fausse mise à jour.
 - Garde-fou secrets : `python patch/check-secrets.py`. Il tourne aussi en pre-commit (`bash patch/install-hooks.sh`). Ne contourne qu'avec `--no-verify` assumé. Une valeur qui ressemble à un secret mais n'en est pas se déclare sur place (`secret-scan: ok <raison>`). Un test qui a besoin d'une telle valeur l'assemble à l'exécution.
 - La chaîne est idempotente.
-- Piège connu : apktool 3 ne réinjecte pas `versionCode`/`versionName`. `patch.py` les réécrit explicitement. Ne retire pas ce patch.
+- Piège connu : apktool 3 ne réinjecte pas `versionCode`/`versionName`. `patchlib/identite.py` les réécrit explicitement. Ne retire pas ce patch.
 
 ## 5. Vérifier avant de dire « c'est bon »
 La liste des tests vit dans **`patch/tests/tests.txt`** : une seule source, lue par la CI
 et le job radar (`run_tests.py --check`, puis `--scope ci`/`radar`), par
 `test_script_paths.py` (portée `behaviour`) et par ce document, qui y renvoie. Ne recopie
-pas la liste ici : ajoute une ligne au fichier. `--check` refuse un test orphelin et tout
-workflow qui nommerait un test en direct.
+pas la liste ici : ajoute une ligne au fichier. `--check` refuse un test orphelin, un script
+`patch/**/*.sh` dont la syntaxe bash est invalide, et tout workflow qui nommerait
+un test en direct.
 
 ```bash
 python patch/tests/run_tests.py --check        # tout fichier de test est bien dans la liste
 python patch/tests/run_tests.py --scope ci     # ce que la CI joue : sans appareil, sans signature
 python patch/tests/run_tests.py --scope local  # poste mainteneur : identité visuelle, APK de dist/
+python patch/tests/run_tests.py --scope dist   # après publication d'un tag : assets de release (réseau)
 python patch/tests/run_tests.py --scope device # appareil branché (adb) — jamais en CI
 ```
 
-`local` suppose `bash patch/build.sh` déjà lancé : `test_apk.py` lit `dist/`. Lance au
-moins la portée qui couvre ce que tu as touché, et `device` dès que le code compilé change.
+`local` suppose `bash patch/build.sh` déjà lancé : `test_apk.py` lit `dist/`. La portée
+`dist` vérifie la signature des APK de `dist/` (zipalign, v1+v2+v3, certificat attendu)
+puis leurs octets contre les assets de release : elle demande le réseau et tourne en CI
+après la publication. Sans `--check`, `check-dist.sh` reste une simulation hors ligne
+qui vérifie déjà les signatures. Lance au moins la portée qui couvre ce que tu as touché, et `device` dès que le
+code compilé change.
 
 Sur appareil, les critères ne changent pas : `SELFTEST n/n` du self-test embarqué, `0 erreur
 de lecture` sur un flux qui tourne (« l'app se lance » ne le prouve pas), et une capture de
@@ -92,18 +100,20 @@ Procédure adb, navigation et observation longue : voir `TEST-DEVICE.md`.
 | `CHANGELOG-twouich.md` | tout changement visible par l'utilisateur |
 | `AUDIT.md` | nouvelle obsolescence, risque ou règle de nettoyage |
 | `TEST-DEVICE.md` | nouveau pas de procédure ou piège de terrain |
-| `memory.md` | état de validation, leçons, journal de session |
+| `DEVICE-JOURNAL.md` | résultat d'une campagne datée : mesure, verdict, ou échec |
+| `memory.md` | état courant : build, architecture, tests, politiques, risques |
+| `JOURNAL.md` | historique daté : releases, mesures, nettoyages, preuves |
 | `README.md` | commandes, proxy, nouvelle beta |
 
 Les documents sont en français.
 
 ## 7. Définition de « terminé »
-- [ ] `bash patch/build.sh` passe jusqu'à `signature verified [v1, v2, v3]`
+- [ ] `bash patch/build.sh` passe jusqu'à `zipalign, signature v1+v2+v3 et certificat Twouich vérifiés`
 - [ ] les tests pertinents du § 5 passent, dont `check-secrets.py`
 - [ ] `sync-readme.py --check` passe
 - [ ] self-test sur appareil passe si le code compilé a changé
 - [ ] si le chemin de lecture est touché : lecture réelle vérifiée
-- [ ] `CHANGELOG-twouich.md` et `memory.md` sont à jour
+- [ ] `CHANGELOG-twouich.md`, `memory.md` (état courant) et `JOURNAL.md` (historique daté) sont à jour
 - [ ] rien n'est commité, poussé ni taggé sans demande explicite
 
 ## 8. Release (sur demande uniquement)
@@ -127,7 +137,7 @@ L'updater ne tourne jamais tant qu'il n'y a rien de plus récent. Une seule rele
 
 ---
 
-**Note de nettoyage :** les procédures détaillées (validation de la mise à jour, recette adb, observation longue) gagneraient à vivre dans `TEST-DEVICE.md` ou un `RELEASE.md` dédié. Ce fichier ne garde que les règles et les pièges qui doivent être lus avant toute action.
+**Note de nettoyage :** les procédures détaillées (validation de la mise à jour, recette adb, observation longue) vivent dans `TEST-DEVICE.md` (le mode d'emploi) et `DEVICE-JOURNAL.md` (les campagnes datées). Ce fichier ne garde que les règles et les pièges qui doivent être lus avant toute action.
 
 
 ## Règle immuable — installation et emplacements (priorité maximale)

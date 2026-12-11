@@ -11,12 +11,14 @@
 #   ci         sans appareil, sans réseau, sans APK signé — joué aux deux jobs
 #   behaviour  rapide et sans état — rejoué depuis un répertoire étranger
 #   local      poste mainteneur : polices du mot-symbole, APK signé de dist/
+#   dist       après publication des assets : check-dist --check (réseau)
 #   release    après le build signé, job release de la CI seulement
 #   device     appareil branché (adb) — jamais joué par la CI
 #   radar      harnais hors-réseau du job planifié radar.yml
 #
 # Ajouter un test ici est le seul geste : run_tests.py --check refuse un fichier
-# de test absent de cette liste, et tout workflow qui nommerait un test en direct.
+# de test absent de cette liste, un script `patch/**/*.sh` dont la syntaxe bash
+# est invalide, et tout workflow qui nommerait un test en direct.
 
 ci,behaviour    python patch/tests/test_sanitizer.py
 ci,behaviour    python patch/tests/test_smali_branches.py
@@ -28,12 +30,16 @@ ci,behaviour,radar  python patch/tests/test_radar.py
 ci,behaviour    python patch/tests/test_normalize_apk.py
 ci              bash patch/tests/test_analyzer.sh
 ci              bash patch/tests/test_device_ui.sh
+ci,behaviour    bash patch/tests/test_clean_work.sh
+ci,behaviour    bash patch/tests/test_check_dist.sh
+ci,behaviour    bash patch/tests/test_verify_signature.sh
 ci,behaviour    python patch/tests/test_check_secrets.py
 ci,behaviour    python patch/check-secrets.py
 ci,behaviour    python patch/sync-readme.py --check
 ci,behaviour    python patch/tests/check_phone_geometry.py
 
 local           python patch/tests/test_brand.py
+dist            bash patch/check-dist.sh --check
 local,release   python patch/tests/test_apk.py
 
 device          bash patch/test-selftest.sh

@@ -41,6 +41,16 @@ DECODED="work/decoded"
 BUILD_DIR="work/build"
 APKTOOL="tools/apktool-3.0.3.jar"
 SIGNER="tools/uber-apk-signer.jar"
+# Empreinte SHA-256 du certificat de la clé Twouich — celle qu'Android exige
+# pour accepter une mise à jour. Source unique : build.sh la contrôle sur l'APK
+# signé avant de le publier dans dist/, et check-dist.sh la relit pour vérifier
+# l'historique. Ne pas recopier ailleurs.
+CERT_SHA256="c6a1109a473963c8cf7013e2d692d2d79891c5dc1306f5e3ff61d100a4cffb13"
+
+# shellcheck source=lib/verify_signature.sh
+[ -f "$ROOT/patch/lib/verify_signature.sh" ] \
+    || { echo "❌ module de vérification de signature introuvable"; exit 1; }
+source "$ROOT/patch/lib/verify_signature.sh"
 
 # Mode CI : SKIP_SIGNING=1 rejoue la chaîne jusqu'à l'APK NON signé.
 # L'objectif est la détection de rupture (patch.py échoue bruitamment si un motif
@@ -73,13 +83,13 @@ if [ "$SKIP_SIGNING" != "1" ] && [ -z "$KEY_PASS" ]; then
     exit 1
 fi
 
-VERSION_CODE=177
-VERSION_NAME="v1.0.30"
-APK_NAME="Twouich_v1.0.30.apk"
+VERSION_CODE=178
+VERSION_NAME="v1.0.31"
+APK_NAME="Twouich_v1.0.31.apk"
 # Date AFFICHÉE dans la page « Nouveautés » embarquée — constante figée par
 # version, jamais la date du jour : sinon chaque rebuild change les octets du
 # livrable (build reproductible). À faire évoluer au prochain bump de version.
-VERSION_RELEASE_DATE="2026.12.10"
+VERSION_RELEASE_DATE="2026.12.11"
 
 echo "═══════════════════════════════════════════════"
 echo "  Twouich — build $VERSION_NAME ($VERSION_CODE)"
@@ -224,24 +234,20 @@ EOF
     exit 0
 fi
 echo "🔐 Alignement + signature…"
-rm -f "dist/$APK_NAME" "dist/twouich_unsigned-aligned-signed.apk" "dist/$APK_NAME.idsig"
-java -jar "$SIGNER" \
-    --apks "$BUILD_DIR/twouich_unsigned.apk" \
-    --ks "$KEYSTORE" --ksAlias "$KEY_ALIAS" \
-    --ksPass "$KEY_PASS" --ksKeyPass "$KEY_PASS" \
-    --out dist >/dev/null
+# Nettoyage des restes des anciens builds (le signer écrivait dans dist/).
+# Le livrable final n'est PAS supprimé avant le contrôle : si la clé est
+# mauvaise, l'APK déjà publié localement reste intact.
+rm -f "dist/twouich_unsigned-aligned-signed.apk" \
+    "dist/twouich_unsigned-aligned-signed.apk.idsig" "dist/$APK_NAME.idsig"
 
-# ── 7. Nommage + vérification ──
-SIGNED="dist/twouich_unsigned-aligned-signed.apk"
-[ -f "$SIGNED" ] || { echo "❌ APK signé introuvable ($SIGNED)"; exit 1; }
-mv -f "$SIGNED" "dist/$APK_NAME"
-# uber-apk-signer écrit sa signature détachée à côté du fichier TEMPORAIRE :
-# elle survit au renommage et revenait donc à chaque build (retrouvée le 10/12).
-rm -f "$SIGNED.idsig" "dist/$APK_NAME.idsig"
-
-echo "🔎 Vérification de la signature…"
-java -jar "$SIGNER" -y --verbose -a "dist/$APK_NAME" 2>&1 \
-    | grep -Ei 'true|verified|does not verify|zip' | head -5 || true
+# Signature dans work/build, puis contrôle du certificat AVANT de remplacer
+# dist/. Une mauvaise clé ne produit aucun nouveau livrable et la CI signée
+# s'arrête avant toute publication.
+if ! sign_and_verify_apk "$BUILD_DIR/twouich_unsigned.apk" "dist/$APK_NAME" \
+        "$BUILD_DIR" "$SIGNER" "$KEYSTORE" "$KEY_ALIAS" "$KEY_PASS" "$CERT_SHA256"; then
+    echo "❌ signature refusée — aucun nouveau $APK_NAME n'est produit"
+    exit 1
+fi
 
 echo "🧾 Empreinte du livrable :"
 sha256sum "dist/$APK_NAME"

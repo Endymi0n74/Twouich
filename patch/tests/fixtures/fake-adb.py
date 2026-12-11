@@ -21,15 +21,15 @@
 #   FAKE_IME=sous|dessus|ferme|sans|invite|paysage|paysage-dehors|chevauche
 #                     scénario du compositeur, du clavier et de la vidéo
 #                     (verrou « saisie à sa place » de device-ui.sh) :
-#                     `sous`   rejoue le défaut mesuré du § 8.11 (barre 913 px
+#                     `sous`   rejoue le défaut mesuré du DEVICE-JOURNAL.md § 8.11 (barre 913 px
 #                              sous le bord du clavier), `dessus` l'état corrigé
-#                      du § 8.26, `ferme` le clavier rentré, `sans` un clavier
+#                      du DEVICE-JOURNAL.md § 8.26, `ferme` le clavier rentré, `sans` un clavier
 #                      ouvert sans aucune saisie à l'écran, `invite` l'id du
 #                      compositeur masqué (repli par le hint) ;
-#                     `paysage`         l'état corrigé du § 8.26 en 2712×1220
+#                     `paysage`         l'état corrigé du DEVICE-JOURNAL.md § 8.26 en 2712×1220
 #                                       (saisie dans sa colonne, à droite de la
 #                                       vidéo) ;
-#                     `paysage-dehors`  la RÉGRESSION de rotation du § 8.26 :
+#                     `paysage-dehors`  la RÉGRESSION de rotation du DEVICE-JOURNAL.md § 8.26 :
 #                                       la branche portrait appliquée avec des
 #                                       dimensions périmées, saisie pleine
 #                                       largeur sous la vidéo ;
@@ -59,9 +59,9 @@ def node(text, cls, bounds, clickable="false", focused="false", rid="", hint="")
 
 
 # Scénario IME : bornes du compositeur + cadre du clavier, tels que mesurés
-# sur le Xiaomi — le défaut du § 8.11 (barre `y 2600→2712` sous un clavier
+# sur le Xiaomi — le défaut du DEVICE-JOURNAL.md § 8.11 (barre `y 2600→2712` sous un clavier
 # ouvert à `y=1687`, soit 913 px sous la première touche) et son correctif du
-# § 8.26 (barre `0,1479-1220,1687`, collée au bord du clavier).
+# DEVICE-JOURNAL.md § 8.26 (barre `0,1479-1220,1687`, collée au bord du clavier).
 IME_SCENARIOS = {
     #    compositeur              cadre IME                  visible  vidéo              fenêtre             chat
     "sous":   ("[0,2600][1220,2712]", "[0,1687][1220,2712]", "true",  "[0,130][1220,816]",  "[0,0][1220,2712]", "[0,816][1220,2452]"),
@@ -71,17 +71,17 @@ IME_SCENARIOS = {
     # `invite` : l'id du compositeur est masqué — c'est alors son **hint** qui
     # le désigne, jamais son `text` (qui vaut « , » sur le vrai appareil).
     "invite": ("[0,1479][1220,1687]", "[0,1687][1220,2712]", "true",  "[0,130][1220,816]",  "[0,0][1220,2712]", "[0,816][1220,1479]"),
-    # Paysage 2712×1220, tel que mesuré au § 8.26 : vidéo 16:9 à gauche
+    # Paysage 2712×1220, tel que mesuré au DEVICE-JOURNAL.md § 8.26 : vidéo 16:9 à gauche
     # (1845×1038), chat en haut de la colonne de droite, saisie au bas.
     "paysage": ("[1845,960][2712,1168]", "[0,1220][2712,1220]", "false",
                 "[0,130][1845,1168]", "[0,0][2712,1220]", "[1845,130][2712,960]"),
-    # La régression de rotation du § 8.26 : la branche portrait tournant avec
+    # La régression de rotation du DEVICE-JOURNAL.md § 8.26 : la branche portrait tournant avec
     # des dimensions périmées — vidéo, chat et saisie pleine largeur. Aucun
     # chevauchement, mais les colonnes sont quittées.
     "paysage-dehors": ("[0,960][2712,1168]", "[0,1220][2712,1220]", "false",
                        "[0,130][2712,816]", "[0,0][2712,1220]", "[0,816][2712,960]"),
     # La vidéo qui déborde sur la saisie (l'ancien défaut « la fenêtre vidéo
-    # n'empiète plus sur le chat », § 8.18) : recouvrement 1220×48 px. Pas de
+    # n'empiète plus sur le chat », DEVICE-JOURNAL.md § 8.18) : recouvrement 1220×48 px. Pas de
     # chat ici : le scénario isole le chevauchement saisie×vidéo.
     "chevauche": ("[0,2452][1220,2660]", "[0,2712][1220,2712]", "false",
                   "[0,130][1220,2500]", "[0,0][1220,2712]", None),
@@ -191,7 +191,7 @@ def render(idx, focus):
                 )
         # Le cadre vidéo (`ExoPlayer`, mesuré `[0,130][1220,816]` en portrait
         # sur le Xiaomi) et la fenêtre (`container`, plein écran) : les bornes
-        # réelles du § 8.26, pas une reconstruction.
+        # réelles du DEVICE-JOURNAL.md § 8.26, pas une reconstruction.
         nodes.append(
             node("", "android.widget.FrameLayout", sc[3], rid="com.s0und.s0undtv:id/ExoPlayer")
         )

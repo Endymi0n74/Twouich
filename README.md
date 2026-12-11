@@ -20,19 +20,19 @@ Client Android TV pour Twitch, avec filtrage local des marqueurs publicitaires S
 - **Fallback VaFT** `v1.0.16` : si `stitched-ad` survit au stripping (nouveau format), tentative flux propre `GQL PlaybackAccessToken embed` → `usher v2` → variante (5s timeout, repli stripping) (`VaftFallback`, dormant tant que `lastCut>0`)
 - **Build reproductible** : ZIP canonisé (horodatage + ordre), `SELFTEST 31/31`, `check-release.sh` 4/4
 
-## Nouveautés v1.0.30 — 10 décembre 2026
+## Nouveautés v1.0.31 — 11 décembre 2026
 
-- **Une seule liste de tests.** `patch/tests/tests.txt` remplace les copies dispersées dans la CI, le job radar, `test_script_paths.py` et `AGENTS.md`. `run_tests.py --check` refuse un test orphelin et tout workflow qui nommerait un test en direct ; `test_run_tests_check.py` prouve que ce garde échoue puis repasse. La CI joue 14 tests, sans appareil ni signature.
-- **La reproductibilité se vérifie en une commande.** `patch/check-reproducible.sh` copie le livrable, reconstruit, compare les octets et relit zipalign + signatures v1/v2/v3 ; un build non signé est refusé. Le build nettoie aussi le `.idsig` laissé par uber-apk-signer.
-- **Le self-test n'est plus compté comme une pub.** L'analyseur et le compteur live excluent la fixture `623 -> 328 … 3` par horodatage et PID — le décalage mesuré est de 1 ms. `test_analyzer.sh` couvre les cas (20/20) ; le run de 180 s rend `0 playlist / 0 retrait / 0 erreur` et `❓ AUCUNE playlist nettoyée`. Les deux pièges (self-test, verrou sécurisé) sont documentés dans `TEST-DEVICE.md`.
-- **Ménage des scripts.** `patch/device-ui.sh` et `patch/normalize_apk.py` perdent leur code mort ; les tests suivent la liste unique. Aucun changement du lecteur, de l'anti-pub, de l'interface TV ou téléphone.
+- **Une mauvaise clé ne peut plus publier.** `patch/build.sh` signe dans `work/build`, contrôle zipalign, les schémas v1+v2+v3 et `CERT_SHA256`, puis seulement ensuite remplace `dist/`. Une autre clé arrête le build (code 1) sans nouveau livrable ; l'APK déjà présent reste intact.
+- **Le dossier de travail se nettoie.** `patch/clean-work.sh` simule par défaut et supprime sur `--apply` ; `dist/`, `keys/`, `tools/` et les APK amont sont protégés. Test 73/73.
+- **`patch.py` est découpé.** Le CLI fait 127 lignes et appelle `patch/patchlib/` (`greffon`, `identite`, `telephone`, `controles`, `constants`, `common`). Le livrable garde ses octets.
+- **`dist/` se vérifie d'un bloc.** `patch/check-dist.sh` relit la signature de chaque APK puis le compare à l'asset de sa release (4/4). Test hors ligne 27/27 ; le garde de signature est couvert par 37/37.
 
 ## Installation
 
-Télécharger [`Twouich_v1.0.30.apk`](https://github.com/Endymi0n74/Twouich/releases/download/v1.0.30/Twouich_v1.0.30.apk) depuis la release publiée.
+Télécharger [`Twouich_v1.0.31.apk`](https://github.com/Endymi0n74/Twouich/releases/download/v1.0.31/Twouich_v1.0.31.apk) depuis la release publiée.
 
 ```bash
-adb install -r Twouich_v1.0.30.apk
+adb install -r Twouich_v1.0.31.apk
 ```
 
 

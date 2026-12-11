@@ -8,8 +8,9 @@ et le job radar, `test_script_paths.py` pour le rejeu depuis un répertoire
 copie, et un test pouvait rester orphelin — `test_vaft.py` n'était joué nulle
 part pendant des semaines.
 
-`--check` refuse une liste incomplète et, pour les commandes littérales, tout
-workflow qui nommerait un test en direct dans un `run:` : tout fichier de test
+`--check` refuse une liste incomplète, un script `patch/**/*.sh` dont la syntaxe
+bash est invalide (`bash -n`), et, pour les commandes littérales, tout workflow
+qui nommerait un test en direct dans un `run:` : tout fichier de test
 du dépôt doit y figurer, tout script nommé par une entrée doit exister, aucune
 commande ne doit apparaître deux fois, et un test ne doit être nommé que par ce
 script (ce serait une deuxième liste). Seules les valeurs `run:` sont lues :
@@ -27,6 +28,7 @@ entrées d'une portée.
 Usage :
     python patch/tests/run_tests.py --check
     python patch/tests/run_tests.py --scope ci
+    python patch/tests/run_tests.py --scope dist
     python patch/tests/run_tests.py --scope local --scope device
 """
 from __future__ import annotations
@@ -44,7 +46,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 MANIFEST = HERE / "tests.txt"
 WORKFLOWS = ROOT / ".github" / "workflows"
-SCOPES = ("ci", "behaviour", "local", "release", "device", "radar")
+SHELL_ROOT = ROOT / "patch"
+SCOPES = ("ci", "behaviour", "local", "dist", "release", "device", "radar")
 
 # Tout fichier pose dans patch/tests est un test, sauf le lanceur lui-meme et
 # les fixtures : la regle ne depend donc ni d'un prefixe ni d'un sous-dossier
@@ -282,6 +285,29 @@ def test_files() -> list[pathlib.Path]:
     )
 
 
+def shell_scripts() -> list[pathlib.Path]:
+    """Tous les scripts bash du dossier patch, recursivement."""
+    return sorted(p for p in SHELL_ROOT.glob("**/*.sh") if p.is_file())
+
+
+def shell_syntax_errors(scripts: list[pathlib.Path]) -> list[str]:
+    """`bash -n` sur chaque script : une faute de syntaxe ne se voit qu'au terrain."""
+    bash = split_command("bash")[0]
+    errors: list[str] = []
+    for path in scripts:
+        rel = (path.relative_to(ROOT) if path.is_relative_to(ROOT) else path).as_posix()
+        try:
+            result = subprocess.run([bash, "-n", str(path)], capture_output=True,
+                                    text=True, encoding="utf-8", errors="replace")
+        except OSError as exc:
+            return [f"bash introuvable ({bash}) : {exc.strerror} — syntaxe non vérifiée"]
+        if result.returncode != 0:
+            detail = " ".join((result.stderr or result.stdout).split())
+            detail = detail.replace(rel + ": ", "", 1)
+            errors.append(f"{rel} : bash -n échoue — {detail}")
+    return errors
+
+
 def flat(line: str) -> str:
     """Chemin comparable : antislashs, `//` et `/./` ramenés à `/`."""
     return re.sub(r"/\./|//+", "/", line.replace("\\", "/"))
@@ -383,13 +409,18 @@ def check() -> int:
                                   f"passer par run_tests.py : {code}")
                     break
 
+    shells = shell_scripts()
+    if not shells:
+        errors.append("aucun script bash sous patch/ — le garde ne vérifierait rien")
+    errors += shell_syntax_errors(shells)
+
     for error in errors:
         print(f"KO : {error}")
     if errors:
-        print(f"\n❌ liste ou workflows invalides ({len(errors)} défaut(s))")
+        print(f"\n❌ liste, scripts ou workflows invalides ({len(errors)} défaut(s))")
         return 1
     print(f"✅ liste complète : {len(entries)} entrées, {len(files)} fichier(s) de test couverts, "
-          f"{len(workflows)} workflow(s) sans test direct")
+          f"{len(workflows)} workflow(s) sans test direct, {len(shells)} script(s) bash valides")
     return 0
 
 
@@ -419,7 +450,7 @@ def run(scopes: list[str]) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Liste unique des tests (patch/tests/tests.txt).")
     parser.add_argument("--check", action="store_true",
-                        help="vérifie la liste et les workflows (aucun test nommé en direct)")
+                        help="vérifie la liste, la syntaxe des scripts bash et les workflows")
     parser.add_argument("--scope", action="append", choices=SCOPES, default=[],
                         help="portée à jouer (répétable)")
     args = parser.parse_args()

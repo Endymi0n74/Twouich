@@ -22,10 +22,10 @@
 #   ime             la zone de chat est-elle à sa place ? Quatre points :
 #                   (1) la saisie AU-DESSUS du clavier — ses bornes contre le
 #                   cadre IME (`dumpsys window`, ligne `type=ime`), le défaut
-#                   mesuré du § 8.11 (913 px sous la première touche) ;
+#                   mesuré du DEVICE-JOURNAL.md § 8.11 (913 px sous la première touche) ;
 #                   (2) la saisie sans jamais CHEVAUCHER la vidéo (ExoPlayer) ;
 #                   (3) saisie et chat dans leur COLONNE en paysage (à droite
-#                   de la vidéo), le défaut de rotation du § 8.26 ;
+#                   de la vidéo), le défaut de rotation du DEVICE-JOURNAL.md § 8.26 ;
 #                   (4) le chat sans jamais chevaucher la vidéo ni la saisie.
 #                   Sort 1 dès qu'un point est en défaut.
 #   step <avant> <actions> <apres>
@@ -436,9 +436,9 @@ cmd_shot() {
 
 # Le cadre du clavier est dans l'état des insets (`dumpsys window -a`, ligne
 # `type=ime frame=…`) : la fenêtre `InputMethod`, elle, mesure tout l'écran et
-# ne dit pas où commencent les touches (§ 8.11). C'est cette ligne qui a servi
+# ne dit pas où commencent les touches (DEVICE-JOURNAL.md § 8.11). C'est cette ligne qui a servi
 # à mesurer le défaut (saisie 913 px sous la première touche) et son
-# correctif (§ 8.26). Une source marquée invisible ne montre pas de clavier :
+# correctif (DEVICE-JOURNAL.md § 8.26). Une source marquée invisible ne montre pas de clavier :
 # sur certains appareils le cadre reste renseigné clavier fermé, donc le
 # drapeau compte autant que la hauteur.
 ime_frame() { # ime_frame — « x1 y1 x2 y2 » du clavier, ou vide (fermé / illisible)
@@ -460,7 +460,7 @@ ime_frame() { # ime_frame — « x1 y1 x2 y2 » du clavier, ou vide (fermé / il
 
 composer_node() { # composer_node — le nœud de saisie du chat, s'il est à l'écran
     local line
-    # `SendMessageWindow` est l'identifiant réel du compositeur (§ 8.11). Repli
+    # `SendMessageWindow` est l'identifiant réel du compositeur (DEVICE-JOURNAL.md § 8.11). Repli
     # quand l'id est masqué : son invite « Envoyer un message » — mesurée sur le
     # Xiaomi dans l'attribut **`hint`** (le `text` du champ vaut « , »), donc
     # chercher dans `text` seul ne trouve jamais rien sur un vrai appareil.
@@ -480,7 +480,7 @@ video_node() { # video_node — le cadre vidéo, s'il est à l'écran
 
 geometry_node() { # geometry_node — la fenêtre de l'app (id `container`, plein écran)
     # Ses bornes donnent la géométrie réelle de la fenêtre — et donc
-    # l'orientation que le code applique (`largeur > hauteur`, § 8.21), le
+    # l'orientation que le code applique (`largeur > hauteur`, DEVICE-JOURNAL.md § 8.21), le
     # `rotation` de l'arbre restant à 0 sur un paysage simulé par `wm size`.
     ui_dump | grep -E 'resource-id="[^"]*id/container"' | head -1
 }

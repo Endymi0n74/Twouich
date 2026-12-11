@@ -19,8 +19,10 @@ __pycache__/
 twouich_unsigned-aligned-signed.apk*
 dist/*.idsig
 
-# Les APK de dist/ sont des livrables locaux : la release GitHub porte l'asset.
-# v1.0.29 reste suivi par l'historique ; les builds suivants ne sont plus ajoutés.
+# Les APK de dist/ sont l'historique local des livrables publiés : chacun doit
+# être identique à un asset de release (SHA-256 vérifié avant tout retrait).
+# Les trois APK historiques (v1.0.25, v1.0.28, v1.0.29) restent suivis ; tout
+# nouvel APK est ignoré et reste local.
 dist/*.apk
 
 # OS files

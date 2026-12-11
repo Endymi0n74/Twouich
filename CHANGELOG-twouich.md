@@ -1,5 +1,14 @@
 # Journal des modifications — Twouich
 
+## v1.0.31 — 11 décembre 2026
+
+> **Publié le 11 décembre 2026** (`versionCode 178`) : dernière version de maintenance. Aucun changement de comportement de l'application ; sûreté de la signature, nettoyage et découpage du code. APK : `Twouich_v1.0.31.apk` (SHA-256 annoncé dans la release).
+
+- **Une mauvaise clé ne peut plus publier.** `patch/build.sh` signe dans `work/build`, contrôle zipalign, les schémas v1+v2+v3 et `CERT_SHA256`, puis seulement ensuite remplace `dist/`. Une autre clé arrête le build (code 1) sans nouveau livrable ; l'APK déjà présent reste intact.
+- **Le dossier de travail se nettoie.** `patch/clean-work.sh` simule par défaut et supprime sur `--apply` ; `dist/`, `keys/`, `tools/` et les APK amont sont protégés. Test 73/73.
+- **`patch.py` est découpé.** Le CLI fait 127 lignes et appelle `patch/patchlib/` (`greffon`, `identite`, `telephone`, `controles`, `constants`, `common`). Le livrable garde ses octets.
+- **`dist/` se vérifie d'un bloc.** `patch/check-dist.sh` relit la signature de chaque APK puis le compare à l'asset de sa release (4/4). Test hors ligne 27/27 ; le garde de signature est couvert par 37/37.
+
 ## v1.0.30 — 10 décembre 2026
 
 > **Publié le 10 décembre 2026** (`versionCode 177`) : version de maintenance. Aucun changement de comportement de l'application ; outillage de test, reproductibilité et documentation. APK : `Twouich_v1.0.30.apk` (SHA-256 annoncé dans la release).
@@ -61,7 +70,7 @@
 
 - **La rotation pendant la lecture ne disloque plus le lecteur téléphone.** Au passage portrait → paysage, la vidéo garde un 16:9 exact (`1845×1038` dans un écran 2712×1220 simulé) et le chat avec la barre de saisie se rangent en colonne à sa droite — la branche paysage est rejouée avec la géométrie **re-mesurée**, au lieu de la configuration périmée que `onConfigurationChanged` trouvait encore en place.
 - **La barre « Envoyer un message » monte au-dessus du clavier.** Mesurée collée au bord haut de l'IME (`y=1687` avec un clavier ouvert jusqu'à 2712), avec le chat qui se raccourcit d'autant ; clavier fermé, l'empilement portrait d'origine est inchangé. La fenêtre étant edge-to-edge (cible 35), `adjustResize` ne suffit pas — et **les insets IME ne rendent rien sur ce MIUI** : la hauteur du clavier est lue par `getWindowVisibleDisplayFrame`, seule source fiable mesurée sur l'appareil. Une veille de disposition (`PhoneLayoutWatch`) rejoue la géométrie à chaque changement de frame visible, avec garde anti-boucle.
-- Aucun message n'a été envoyé pendant la validation ; aucune session n'a été perdue (`adb install -r`, `firstInstallTime` préservé). Détail des mesures et recettes : `TEST-DEVICE.md` § 8.26.
+- Aucun message n'a été envoyé pendant la validation ; aucune session n'a été perdue (`adb install -r`, `firstInstallTime` préservé). Détail des mesures et recettes : `DEVICE-JOURNAL.md` § 8.26.
 
 ## v1.0.22 — 6 octobre 2026
 
@@ -154,7 +163,7 @@
   notification dès l'API 26 et ses branchements sont corrigés (deux polarités inversées qui
   faisaient planter le service au démarrage). Il est **réservé au téléphone** (`startIfPhone`), et
   le démontage d'`onStop()` est sauté écran éteint. Le CPU reste à régler pour la veille — détail en
-  `TEST-DEVICE.md` § 8.13.
+  `DEVICE-JOURNAL.md` § 8.13.
 ## v1.0.13 — 21 septembre 2026
 
 - **La lecture survit vraiment à l'écran éteint** : un service de premier plan `mediaPlayback` (avec sa description de lecture) garde l'application du bon côté du système quand l'écran s'éteint. Mesure du 21/09 sur le téléphone : sans lui, le système **détruisait les sockets TCP** de l'app passée en arrière-plan et HyperOS annonçait sa mise en sourdine — le flux mourait au bout de 10 s sur `UnknownHostException`. Démarrage avec le lecteur, arrêt avec lui, et **téléphone seulement** : le mode TV ne change pas.

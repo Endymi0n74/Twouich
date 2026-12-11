@@ -303,3 +303,8 @@ jobs:
           echo "servi  : $SERVED"
           [ "$LOCAL" = "$SERVED" ] || { echo "❌ octets servis ≠ livrable"; exit 1; }
           echo "✅ octets servis = livrable"
+
+      - name: Vérifier tous les APK de dist/ contre leurs assets publiés
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: python patch/tests/run_tests.py --scope dist

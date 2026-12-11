@@ -2,6 +2,8 @@
 # ═══════════════════════════════════════════════════════════════════════
 # test_device_ui.sh — vérifie la logique de décision de patch/device-ui.sh
 # ═══════════════════════════════════════════════════════════════════════
+#
+# Sections : § 8.1 → 8.8 dans TEST-DEVICE.md, § 8.9 → 8.27 dans DEVICE-JOURNAL.md.
 # Aucun appareil nécessaire : un double d'`adb` (fixtures/fake-adb.py) rejoue
 # un scénario figé — l'accueil TV de Twouich, puis le lecteur — et permet de
 # vérifier ce qui compte vraiment dans cet outil, à savoir ses **décisions** :
@@ -237,7 +239,7 @@ expect_rc "recette : chaque étape sort en 0" 0
 
 echo
 echo "═══ 8. verrou IME — la saisie ne doit jamais être sous le clavier"
-# Le défaut mesuré du § 8.11 : barre à y=2600 sous un clavier ouvert à y=1687,
+# Le défaut mesuré du DEVICE-JOURNAL.md § 8.11 : barre à y=2600 sous un clavier ouvert à y=1687,
 # soit 913 px sous la première touche. Le verrou doit le **voir** et sortir 1 —
 # c'est sa mordance : sans lui, la régression revient sans que rien ne crie.
 # Le compositeur vit sur l'écran du lecteur : y accéder au D-pad comme en § 6.
@@ -267,7 +269,7 @@ FAKE_IME=invite run_step ime
 expect_contains "IME invite : le repli trouve la saisie par son hint" "✓ la saisie est au-dessus du clavier"
 expect_contains "IME invite : bornes lues sans resource-id" "saisie  : [0,1479][1220,1687]"
 expect_rc "IME invite : code 0" 0
-# Le cas paysage (§ 8.26) : la saisie reste dans sa colonne, à droite de la
+# Le cas paysage (DEVICE-JOURNAL.md § 8.26) : la saisie reste dans sa colonne, à droite de la
 # vidéo, et ne la chevauche jamais. La régression de rotation — la branche
 # portrait appliquée avec des dimensions périmées — ne recouvre rien mais
 # quitte la colonne : c'est ce verrou qui doit la voir.

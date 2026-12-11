@@ -5,10 +5,10 @@
 # Usage :  bash patch/check-reproducible.sh [référence.apk]
 #
 # Un seul appel. La référence est copiée AVANT tout build — patch/build.sh
-# efface dist/<APK> avant de signer, donc comparer après coup comparerait le
-# fichier à lui-même. Puis : rebuild signé, comparaison octet pour octet, et
-# relecture de « zipalign verified » et « signature verified [v1, v2, v3] »
-# dans la sortie d'uber-apk-signer.
+# remplace dist/<APK> seulement après signature vérifiée, donc comparer après
+# coup comparerait le fichier à lui-même. Puis : rebuild signé, comparaison
+# octet pour octet, et relecture de « zipalign verified » et
+# « signature verified [v1, v2, v3] » dans la sortie d'uber-apk-signer.
 #
 # SKIP_SIGNING est ignoré : sans signature, build.sh laisse dist/ intact et la
 # comparaison ne prouverait rien (faux vert mesuré le 10/12).

@@ -1,392 +1,196 @@
-# Twouich — mémoire projet
+# Twouich — état courant
+
+Ce fichier décrit l'état courant du dépôt. L'historique daté (releases,
+mesures, nettoyages) est dans `JOURNAL.md` ; les campagnes sur appareil
+dans `DEVICE-JOURNAL.md`. Audit : `AUDIT.md`. Procédures terrain :
+`TEST-DEVICE.md`. Règles de travail : `AGENTS.md`.
 
 ## Build
 
 - `cd D:/Codex/Twouich && bash patch/build.sh`
-- APK amont : `work/upstream/beta_144.apk` (SHA-256 `578da49bcab05b1bf0448bbf638f88af71ad7188052cd65c3319093ee5b151b0`)
-- APK de référence, par ordre de préférence : `patch/upstream/beta_144.apk` (**versionné dans le dépôt** — un clone construit hors ligne), puis `work/upstream/beta_144.apk`, puis le miroir de la release v1.0.25. Une seule empreinte pour les trois : `578da49bcab05b1bf0448bbf638f88af71ad7188052cd65c3319093ee5b151b0`
-- Sortie : `dist/Twouich_v1.0.30.apk` — 10/12, version de maintenance : 11 323 517 octets, SHA-256 `ecfccb9d8418b5f58bcd9b9905b8a2caa5ddf3e792f8d19a47b4a164fea2981d`, signé v1+v2+v3 (versionCode 177). Deux builds successifs du même arbre donnent la même empreinte ; l'APK v1.0.29 reste dans `dist/`.
-- outils : `tools/apktool-3.0.3.jar`, `tools/uber-apk-signer.jar` (téléchargés par build.sh, ignorés par .gitignore)
-- clé : `keys/twouich.keystore`, alias `twouich-dev`, mot de passe dans `KEY_PASS` (jamais écrit, ignoré par .gitignore)
+- Entrée amont : `patch/upstream/beta_144.apk` (**versionné**, 10 398 408 o,
+  SHA-256 `578da49bcab05b1bf0448bbf638f88af71ad7188052cd65c3319093ee5b151b0`).
+  Replis : `work/upstream/beta_144.apk`, puis l'asset `beta_144.apk` de la
+  release v1.0.25. Même empreinte pour les trois.
+- Sortie : `dist/Twouich_v1.0.30.apk` — 11 323 517 o, SHA-256
+  `ecfccb9d8418b5f58bcd9b9905b8a2caa5ddf3e792f8d19a47b4a164fea2981d`,
+  signé v1+v2+v3, versionCode 177. `v1.0.30` est local et ignoré par git ;
+  `v1.0.25`, `v1.0.28` et `v1.0.29` sont suivis.
+- Outils : `tools/apktool-3.0.3.jar`, `tools/uber-apk-signer.jar`
+  (téléchargés par `build.sh`, ignorés).
+- Clé : `keys/twouich.keystore`, alias `twouich-dev`, mot de passe dans
+  `KEY_PASS` (jamais écrit, ignoré).
+- Certificat : `CN=Twouich`, empreinte `C6:A1:10:9A:…:FB:13`.
+- Garde de signature : `build.sh` signe dans `work/build`, contrôle zipalign,
+  v1+v2+v3 et `CERT_SHA256`, puis seulement ensuite remplace `dist/`. Une autre
+  clé sort en code 1, supprime l'APK de travail et ne produit aucun nouveau
+  livrable ; l'ancien reste intact.
 
 ## Version courante
 
-- `v1.0.30` — versionCode 177 — 10 décembre 2026
-- release : https://github.com/Endymi0n74/Twouich/releases/tag/v1.0.30
-- APK publié : `Twouich_v1.0.30.apk`, 11 323 517 octets, SHA-256 `ecfccb9d8418b5f58bcd9b9905b8a2caa5ddf3e792f8d19a47b4a164fea2981d`
-- `update.json` pointe vers v1.0.30 (versionCode 177, `ReleaseDate` 2026-12-11T00:03:11Z, `hasChangeLog: true`)
-- tags existants : `v1.0.30`, `v1.0.29`, `v1.0.28`, `v1.0.26` et `v1.0.25` — `v1.0.25` est **conservé volontairement**, c'est la source du repli `BASELINE_URL` de `patch/build.sh` (un clone neuf n'a plus l'APK amont)
+- `v1.0.30` — versionCode 177 — 10 décembre 2026.
+- Release : https://github.com/Endymi0n74/Twouich/releases/tag/v1.0.30
+- APK publié : `Twouich_v1.0.30.apk`, 11 323 517 o, SHA-256
+  `ecfccb9d…` ; le rebuild local et l'asset servi sont identiques.
+- `update.json` décrit v1.0.30 (versionCode 177, `ReleaseDate`
+  2026-12-11T00:03:11Z, `hasChangeLog: true`).
+- Tags : `v1.0.30`, `v1.0.29`, `v1.0.28`, `v1.0.26`, `v1.0.25`.
+  `v1.0.25` reste volontairement : miroir de l'APK amont du repli.
 
-## Repli baseline (clone neuf / CI) — réparé le 24/10 au soir
+## Architecture
 
-Première version du repli (soirée du 24/10) : `BASELINE_URL` téléchargeait l'APK de **notre** release v1.0.25 et le patchait.
-Ce chemin échouait dès le premier bump, car un arbre issu de notre propre release n'est pas un arbre amont. Cinq corrections
-dans `patch.py`, toutes des détections « déjà appliqué » (aucune ne change le livrable produit depuis `beta_144`) :
+`patch.py` (127 lignes) ne garde que le CLI et l'ordre des étapes. Le code
+est dans `patch/patchlib/` :
 
-1. page Nouveautés : réécriture du titre `Twouich vX (date)` existant quand le bloc `beta_144` n'est plus là ;
-2. cartes du lecteur : le couple rayon+clip est reconnu quel que soit l'ordre des attributs (aapt2 réordonne) ;
-3. flag beta : le champ nu `.field … a:Z` (valeur par défaut false, apktool n'écrit pas `= false` au redécodage) est accepté puis canonisé ;
-4. `AutoUpdateService` : l'URL `releases/latest/download/<autre>.apk` d'une release précédente est remplacée, pas seulement l'URL amont morte ;
-5. `Application info` / écran debug / bandeau / prefs : les littéraux déjà greffés (nom et code de la release précédente, lus dans `apktool.yml` **avant** le bump) sont reconnus.
+| Module | Rôle | Lignes |
+|---|---|---:|
+| `constants.py` | gabarits smali, noms de fichiers, valeurs figées | 1 645 |
+| `common.py` | journal, échec bruyant, remplacement, localisation | 65 |
+| `greffon.py` | smali, Firebase, services, self-test, updater | 453 |
+| `identite.py` | marque, manifeste, pages, « Application info » | 454 |
+| `telephone.py` | lecteur empilé, chat, PiP, cartes, navigation | 2 651 |
+| `controles.py` | vérification de l'arbre, bloc extrait de `main()` | 497 |
 
-Plus trois contrôles de fin de chaîne rendus structurels (ils exigeaient des noms d'étiquettes que le compilateur renomme au
-redécodage : `:restore_done` → `:cond_1`, `:restore_pip_layout`, `:twouich_tap_unhandled`), et un vrai piège : le `<dimen
-name="twouich_phone_chat_height">` était détecté par la ligne littérale (`280dp`) alors qu'un arbre redécodé écrit `280.0dp` —
-la seconde définition rendait `aapt2` muet sur un `duplicate value`, donc build impossible depuis le repli.
+- Le garde `_stream.reconfigure` est en tête de `patch.py` (lignes 22-25),
+  avant tout `print`.
+- Les tests lisent les modules (`test_smali_branches`, `test_update_check`,
+  `test_vaft`). La preuve d'octets du découpage est dans `JOURNAL.md`
+  (« Découpage de `patch.py` » et « État final nettoyé et preuve »).
 
-Deux autres défauts de la même famille, trouvés par le run CI de la release : la pastille de points restait dans
-`activity_player.xml` (la vue y était écrite `@id` et non `@+id`, donc non reconnue) et son identifiant survivait dans
-`ids.xml`/`public.xml` — le contrôle « pastille retirée du livrable » la retrouvait. `remove_phone_points()` nettoie
-désormais les trois. Et `test_apk` ne peut plus échouer sur l'absence de l'APK amont (il **dit** qu'il saute, avec `⏭️`) :
-ce contrôle comparait le layout TV à une capture de l'APK amont, disparu depuis le 24/10.
+## Tests locaux
 
-### Source du repli : l'amont archivé (24/10, fin de soirée)
+Mesure du 11/12/2026. Ces nombres décrivent l'état courant de la suite.
+Les entrées de `CHANGELOG-twouich.md` et les sections datées de
+`JOURNAL.md` citent leurs propres mesures de release ; elles ne remplacent
+pas ce tableau.
 
-Rebâtir depuis notre propre release ne redonnait **pas** les octets du livrable : `classes2.dex` identique, `classes.dex` à
-128 octets d'écart (ordre des attributs/étiquettes revisité par le redécodage). D'où le run de tag qui remplaçait l'APK publié,
-et donc le garde `published_guard`. La source du repli est maintenant l'APK **amont d'origine** (`beta_144.apk`, SHA-256
-`578da49b…`), archivé comme asset de la release v1.0.25 :
+- **Liste unique** : `patch/tests/tests.txt` (23 entrées, 20 fichiers de
+  test, 2 workflows sans test direct, 17 scripts bash valides).
+- **Garde anti-orphelin** : `--check` refuse un fichier de test absent de
+  `tests.txt`, une commande en double, une portée inconnue ou vide, un
+  script absent et un test nommé directement dans un workflow. Lecteurs :
+  CI, radar, `test_script_paths` (portée `behaviour`) et `AGENTS.md`.
+  Limites : le scan ne suit pas une valeur construite ou lue ailleurs
+  (variable, backtick, fichier, pipe) ; un heredoc n'est pas examiné.
+- **Portées** : `--scope ci` 17/17 ; `--scope local` 2/2 ; `--scope
+  dist` 1/1 ; `--scope release` 1/1 ; `--scope radar` 1/1.
+- **Compteurs observés** : smali 90/90 ; update 26/26 avec `work/decoded`,
+  15/15 sans (section « arbre décodé » sautée) ; Vaft 20/20 ; chemins
+  78/78 ; `test_run_tests_check` 33/33 ; `test_clean_work` 73/73 ;
+  `test_analyzer` 20/20 ; `test_radar` 10/10 ; géométrie OK ; `test_apk`
+  vert sur `dist/`.
+- **Sautes prévues** : `test_update_check` sans arbre décodé ;
+  `test_normalize_apk` sans `work/build` ; trois entrées `device` (self-test,
+  installation, navigation manuelle) que la CI ne joue pas.
+- **Autres gardes** : `test_sanitizer`, `test_brand`, `test_normalize_apk`
+  (contrôles réels si `work/build`), `test_device_ui` et
+  `sync-readme --check` passent ; `check-secrets` : 143 fichiers, 0 secret.
+- **APK de `dist/`** : `bash patch/check-dist.sh --check` vérifie la signature
+  (zipalign, v1+v2+v3, certificat attendu) puis compare chaque APK à l'asset
+  de sa release (4/4 identiques et signés le 11/12).
+- **Test hors ligne de `check-dist.sh`** : `test_check_dist.sh` (27/27)
+  remplace `curl` et `java` par des faux exécutables ; couvre l'asset identique,
+  la signature incomplète, le vérificateur en échec, le certificat différent,
+  le 404, le corps vide, l'échec sans code HTTP, le SHA-256 différent et le nom
+  d'APK invalide, sans réseau ni accès au vrai `dist/`.
+- **Test du certificat au build** : `test_verify_signature.sh` (37/37) source
+  `patch/lib/verify_signature.sh` avec un faux `java` ; couvre le bon certificat,
+  la mauvaise clé, les schémas incomplets, zipalign absent, une empreinte
+  illisible, un vérificateur en échec, l'outil, le keystore ou l'APK absent,
+  `CERT_SHA256` vide, le signer en échec, et prouve qu'une mauvaise clé ne
+  remplace pas le livrable de `dist/`.
+- **Commandes** :
+  - `python patch/tests/run_tests.py --check`
+  - `python patch/tests/run_tests.py --scope ci`
+  - `python patch/tests/run_tests.py --scope local`
+  - `python patch/tests/run_tests.py --scope dist`
+  - `bash patch/check-dist.sh --check`
+  - `bash patch/tests/test_verify_signature.sh`
+  - `python patch/tests/test_apk.py`
+  - `python patch/sync-readme.py --check`
+  - `python patch/check-secrets.py`
 
-- `BASELINE_URL` = `…/releases/download/v1.0.25/beta_144.apk`, `BASELINE_APK` = `work/upstream/baseline_beta_144.apk`,
-  `BASELINE_SHA256` = `578da49b…` (épinglé, identique à `UPSTREAM_SHA256`) ;
-- vérifié à la main avant de pousser : amont local masqué + arbre décodé supprimé → `bash patch/build.sh` télécharge
-  l'archive, recompile et sort `ae82fbac…` à l'octet près ;
-- **prouvé en CI** (run `40132794711`, tag `v1.0.26` sur `3ceb9e2`, Ubuntu, clone neuf) : le build signé sort
-  `ae82fbac…05c80`, 11 323 517 octets, identique à `dist/` et à l'asset publié ;
-- conséquence : le garde répond « octets identiques », la publication est **sautée** et le run est vert — les mêmes octets
-  circulent du build local à la CI et à la release.
+## Appareils de test
 
-### L'entrée de build ne peut plus se perdre (24/10, nuit)
+- TV : Android TV 11, 1920×1080, `RM-17325`.
+- Téléphone : Android 14, 1080×2340, Pixel-ish (Tiramisu), usage avec
+  smartcover.
+- Campagnes datées : `JOURNAL.md` (« Devices (deux devices Android TV
+  attachés) ») et `DEVICE-JOURNAL.md`.
 
-L'APK amont ne vivait que sur un asset de release : une suppression accidentelle de l'asset (ou un nettoyage de releases)
-rendait tout clone incapable de reconstruire. Il est désormais **versionné** : `patch/upstream/beta_144.apk`
-(10 398 408 o, `578da49b…`), et `build.sh` le prend en premier — l'asset de la release v1.0.25 reste comme miroir, plus le
-`work/upstream/` du mainteneur. Un clone construit donc **sans réseau ni release**. Procédure d'un clone propre, éprouvée :
+## Reproductibilité signée
 
-1. `git clone` (le dépôt apporte `patch/upstream/beta_144.apk`, `dist/`, les patchs — ni `work/`, ni `tools/`, ni `keys/`) ;
-2. copier `keys/` (jamais versionné) et télécharger `tools/apktool-3.0.3.jar` + `tools/uber-apk-signer.jar` avec leurs
-   empreintes épinglées (c'est ce que fait la CI dans son étape « Outils provisionnés ») ;
-3. `bash patch/build.sh` → **`ae82fbac…05c80`**, 11 323 517 o, identique au livrable publié.
+- `bash patch/check-reproducible.sh` : copie la référence, rebuild signé,
+  compare octet pour octet, puis relit `zipalign verified` et
+  `signature verified [v1, v2, v3]`. Code 1 si les octets diffèrent.
+- `SKIP_SIGNING` est ignoré par ce script ; la comparaison n'a de sens
+  qu'avec une signature.
+- À lancer avant chaque tag. Preuves datées : `JOURNAL.md`.
 
-Mesuré sur un clone fait depuis le dépôt (`work/clone-test`, jeté après) : journal `✅ APK amont versionné (SHA-256) —
-chaîne d'origine, aucune dépendance réseau`, `EXIT=0`, empreinte égale à `dist/`. CI verte sur `67e0d35` (`40134088742`).
+## Politiques
 
-Mesure : décodage de l'asset v1.0.25 → `patch.py` **exit 0** (233 contrôles) → `apktool b` **exit 0** (11 112 086 o non signé),
-puis `bash patch/build.sh` sur un clone sans amont (`SKIP_SIGNING=1`) : **exit 0**, hash non signé `07273a51…`,
-identique à deux exécutions.
-`classes2.dex` est **identique** au build `beta_144` ; `classes.dex` diffère de 128 octets (ordre des attributs/étiquettes revisité
-par le redécodage) : les deux chemins ne produisent donc **pas** les mêmes octets. C'est pourquoi la release publie le build
-`beta_144` (chaîne d'origine, testée sur appareil) et non celui de la CI.
+### `dist/`
 
-## Fonctionnalités livrées en v1.0.25
+- `dist/` est l'historique local des livrables publiés, pas un dossier de
+  sortie. Il ne contient que des APK identiques à un asset de release.
+- Quatre APK : v1.0.25, v1.0.28, v1.0.29 (suivis), v1.0.30 (local, ignoré).
+- Le livrable courant de `build.sh` doit rester présent ; aucun
+  intermédiaire ni APK non signé n'y a sa place.
+- Aucun retrait sans décision explicite : il couvre une suppression
+  d'asset côté GitHub. Table des empreintes : `JOURNAL.md`.
 
-- points de chaîne : **fonctionnalité retirée le 24/10**. Le compteur local (une minute = un point)
-  n'a jamais été les points de chaîne de Twitch — l'app n'a ni GQL/Helix ni jeton, donc le nombre
-  était inventé. Greffons (`WatchPoints`, `PointsTicker`, `PointsLongPress`), vue de la rangée
-  de saisie, méthode du lecteur, champ `twouichPointsBound` et appui long : tout est parti.
-  `remove_phone_points()` nettoie un arbre de travail réutilisé, et deux contrôles
-  (`test_smali_branches`, `test_apk`) verrouillent l'absence de greffe.
-- UI téléphone : panneau de chat (surface sombre, coins supérieurs arrondis, 8 dp sous la vidéo), bouton PiP circulaire, champ de saisie en pastille, fiche chaîne (surface sombre, avatar rond, boutons pilule)
-- TV intact : vérifié ressource par ressource (`layout-sw600dp`, `layout-sw540dp`, `layout-television`) et à l'écran 1920×1080
-- listes du lecteur : coins à 14 dp côté téléphone, 2 dp côté TV
-- anti-pub : `PlaylistSanitizer` + `AdBlockDataSource`, fallback VaFT corrigé (ne sert plus la playlist brute)
-- pause / reliquat : plus de sujet — la cadence qui portait `setPlaying`/`carry` est supprimée avec la pastille
-- PiP : le rappel ne touche plus à la pastille ; il masque le chat et la saisie puis restaure l'empilement
-- capture de chaîne : `twouichSetChannel` dans `onCreate` (deeplink) et dans `x3()` — inchangé, sert au secours anti-pub
-- défaut trouvé le 24/10 (soir) sur la release publiée : `PointsTicker.run()` appelait une méthode absente du dex (`NoSuchMethodError` au premier tir). Il disparaît avec la fonctionnalité ; `test_apk` vérifie désormais qu'aucune classe de points n'est livrée
+### `work/`
 
-## Tests locaux — seule source des compteurs
+- `work/` est jetable ; rien n'y est suivi (`/work/` ignoré en bloc).
+- `patch/clean-work.sh` : simulation par défaut, `--apply` pour supprimer ;
+  `--caches`, `--traces`, `--all`. `dist/`, `keys/`, `tools/`,
+  `patch/upstream/`, `work/upstream/` et `work/published/` sont protégés.
+- État courant : 8 K, `work/upstream/` vide, aucun `__pycache__` ni
+  `*.stackdump`.
 
-Mesure du 10/12, après la dernière passe de nettoyage. Aucun autre passage de ce fichier ne
-recopie ces nombres : le journal daté renvoie ici. Deux exceptions par nature : les citations de
-log (le chiffre est ce que l'appareil a affiché ce jour-là) et les mesures de la sonde de la garde,
-hors suite. Les comptes d'une release vivent dans `CHANGELOG-twouich.md`.
+## Risques et gardes
 
-- **Suite** : `--check` 0 — 19 entrées, 17 fichiers de test, 2 workflows sans test direct ;
-  `--scope ci` 14 verts, `radar` 1, `local` 2, `release` 1 ; `behaviour` : 10 entrées rejouées
-  hors du dépôt par `test_script_paths` (son contrôle R3 s'y ajoute).
-- `test_apk` : conforme (APK signé, version manifeste, accord update.json)
-- `test_smali_branches` : 90/90 verifications passees
-- `test_vaft` : 20/20
-- `test_update_check` : 26/26
-- `test_script_paths` : 56/56
-- `test_run_tests_check` : 12/12
-- `test_sanitizer` : passe
-- `test_brand` : passe (polices Windows requises, mainteneur uniquement)
-- `test_radar` : 10/10
-- `test_check_secrets` + `check-secrets` : 139 fichiers suivis, et 120 sous `patch/` avec `--path`
-  (les livrables non suivis compris) : aucun secret en clair
-- `sync-readme --check` : passe
-- `test_normalize_apk` : controles reels passes (APK de `work/build`, vérifié le 10/12)
-- `phone_geometry` : passe
-- `analyzer` : 11/11
-- `device_ui` : 99/99 (harnais hors appareil, double adb)
-- self-test appareil : 31/31 (mode autonome, sans installation)
-- 2 entrées `device` non jouées : `test-device.sh` installe l'APK et `test-live.sh` exige une
-  navigation manuelle vers un direct.
+- **`published_guard`** : avant tout upload, la CI télécharge l'APK déjà
+  publié et compare. Identique → aucun upload ; différent → échec sans
+  upload ; absent → upload normal. Une lecture de release en échec ne
+  déclenche jamais de `--clobber`.
+- **`update.json`** décrit la release en ligne, pas un build local non
+  publié. Pour vérifier un livrable non publié :
+  `ALLOW_UPDATE_JSON_LAG=1 python patch/tests/test_apk.py`.
+- **Test APK** : l'APK amont est versionné (`patch/upstream/`), donc le
+  contrôle des layouts TV s'exécute toujours. Sur un APK non signé, seul
+  le contrôle « signature v1 présente » échoue, comme attendu.
+- **Clé et outils** ne sont pas versionnés : un clone neuf doit les
+  fournir ; l'APK amont, lui, est dans le dépôt.
 
-## Vérification v1.0.26 sur BlueStacks (24/10, après publication)
+## Évolutions proposées, non faites
 
-- `adb install -r dist/Twouich_v1.0.26.apk` → `Success` ; `firstInstallTime` inchangé (2026-10-05 14:13:09), session conservée.
-- **Octets installés = livrable** : `adb pull` de `base.apk` → SHA-256 `ae82fbacc1a72331cd03def99ad46e8dcacb6e2b7d3a35f95e8b1705a7705c80`, identique à `dist/`.
-- Lancement à froid (`force-stop` + `am start MainActivity`) : `SELFTEST 31/31 verifications, flux filtre : 328 octets`,
-  **0 FATAL / 0 ANR**, `topResumedActivity` = `MainActivity` puis `SettingsActivity`.
-- Page « Application info » à l'écran : **Version name `v1.0.26`**, **Version code `173`**, Build type RELEASE, branche
-  « Twouich master (fork de S0undTV) », Build time `24/10/2026 14:00` (date de release figée, 12:00 UTC).
-
-## Parcours de mise à jour 1.0.25 → 1.0.26 rejoué (BlueStacks, 24/10)
-
-- Rétrogradation volontaire : `adb install -r -d dist/Twouich_v1.0.25.apk` (`23d23872…`, l'asset de la release v1.0.25)
-  → `versionCode 172`, `firstInstallTime` toujours `2026-10-05 14:13:09`.
-- Lancement froid : **UpdateActivity s'ouvre seule 10 s après** `MainActivity` (« New update available! », Version v1.0.26,
-  code 173) — aucune navigation, aucun compte nécessaire.
-- Appui « Install update » → `D/S0undTV_AutoUpdateSrv: onStartCommand:
-  https://github.com/Endymi0n74/Twouich/releases/download/v1.0.26/Twouich_v1.0.26.apk`, puis
-  `START … dat=content://com.s0und.s0undtv.provider/... typ=application/vnd.android.package-archive
-  cmp=com.android.packageinstaller/.InstallStart` (uid 10093) et `PackageInstallerActivity` au premier plan.
-- Appui « METTRE À JOUR » → `versionCode 173`, `lastUpdateTime 22:04:31`, **`firstInstallTime` inchangé** : mise à jour en
-  place, session conservée.
-- **Octets installés = octets servis** : `base.apk` relu (`adb pull`) → `ae82fbac…05c80` = asset téléchargé par curl =
-  `dist/Twouich_v1.0.26.apk`.
-- Relance après mise à jour : `MainActivity` (aucune `UpdateActivity`), `SELFTEST` vert, 0 FATAL/ANR — l'annonce ne boucle pas.
-
-## Devices (deux devices Android TV attachés)
-
-- TV : Android TV 11, 1920×1080, `RM-17325` (reste intact à chaque session de test téléphone)
-- Cell : Android 14, 1080×2340, Pixel-ish (Tiramisu), 사용되며 smartcover 실험
+1. **Découper `telephone.py`** (2 651 lignes) en lecteur et coquille
+   (chat, PiP, cartes, navigation). Le découpage actuel a déjà isolé
+   l'identité, les greffons, le téléphone et les contrôles.
+2. **Remplacer les imports `*`** de `patch.py` et des modules par des
+   imports explicites : les dépendances deviennent lisibles et une
+   collision de noms ne passe plus en silence.
+3. **Rapprocher les constantes de leur module** : `constants.py` fait
+   1 645 lignes et sert toutes les étapes.
+4. **Découper `controles.verify()`** (497 lignes) en contrôles nommés,
+   pour les tester par morceaux.
 
 ## Ressources
 
-- dépôt upstream amont : S0undTV (code source non redistribué, uniquement binaires patchés)
-- APK amont `beta_144.apk` : l'amont a supprimé son asset `S0undTV/releases/download/beta/beta_144.apk` (404 mesurée 24/10). Il est donc **versionné** dans `patch/upstream/` (`578da49b…`) et doublé en miroir sur la release v1.0.25 : c'est l'entrée de build d'un clone neuf et de la CI, et ce qui garantit les mêmes octets à la sortie
-- CI : `.github/workflows/build.yml` — job `build` (sans signature, détection de rupture) + job `release` (signé, publication, vérification octets servis)
-- CI secondaire : `.github/workflows/radar.yml` (radar-ads, scheduling, marche)
+- Dépôt amont : S0undTV (code source non redistribué ; seuls les binaires
+  sont patchés).
+- APK amont : `patch/upstream/beta_144.apk` (versionné,
+  SHA-256 `578da49b…`), avec un miroir sur la release v1.0.25. L'asset
+  amont d'origine n'existe plus.
+- CI principale : `.github/workflows/build.yml` — job `build` non signé,
+  job `release` signé et publication contrôlée.
+- CI secondaire : `.github/workflows/radar.yml` — radar-ads planifié.
 
-## Ce qui a été publié et vérifié
+## Renvois
 
-- v1.0.26 : release créée avec l'APK (11 323 517 o, `ae82fbac…`) et `changelog.html` ; `update.json` poussée après publication
-(`ReleaseDate` = `publishedAt`, `2026-10-24T19:17:56Z`) ; `check-release.sh` vert sur les quatre étages, **octets servis
-revérifiés après le run de tag** ; CI verte : `40126044259` (master, non signée) et `40126046782` (tag, signée + publication)
-- v1.0.25 : release créée, APK + changelog uploadés, SHA-256 local = SHA-256 servi (vérifié par curl). L'asset a été remplacé depuis (rebuild sans points), puis **complété le 24/10 au soir avec `beta_144.apk`** (l'APK amont d'origine, 10 398 408 o, `578da49b…`) : c'est la source du repli de `build.sh` pour les clones neufs et la CI
-- v1.0.24 : supprimée (tag distant `v1.0.24` supprimé, release supprimée)
-- anciennes releases v1.0.19–v1.0.23 : toutes supprimées (n'existaient pas sur GitHub à la date du nettoyage)
-- tous les anciens runs CI échoués supprimés (14 runs, IDs 40035469810 à 40100358457)
-- .gitignore créé : ignore keys/, tools/, __pycache__/, work/build/, work/decoded/, work/captures/, work/*.log, work/*.png, fichiers .pyc, fichiers OS
-- build.sh corrigé : BASELINE_SHA256 passe de 517af65c... (faux) à 23d23872... (bon) — cette erreur était la cause racine des échecs CI
-
-## Ce qu'il reste à faire / surveiller
-
-- **La CI n'écrase plus l'asset publié** (garde `published_guard`, 24/10 au soir). Constaté sur la v1.0.26 : le run de tag
-(`40126046782`, vert) avait publié son propre build (`f0e6aecd…`, même taille, `classes2.dex` identique, `classes.dex` à
-128 octets d'écart) à la place du build `beta_144` testé sur appareil (`ae82fbac…`). Désormais, avant tout upload, le workflow
-télécharge l'APK déjà présent sur la release et le compare :
-  - identique → `upload=false`, rien n'est téléversé (run vert, résumé dans le job summary) ;
-  - différent → **échec du job sans aucun upload**, avec les deux empreintes dans le résumé et la commande
-    `gh release delete-asset <tag> <apk>` à lancer volontairement pour publier un rebuild ;
-  - aucun asset → upload normal (première publication).
-  Éprouvé hors CI avec un faux `gh` sur cinq cas : asset identique → `upload=false` ; release sans APK → `upload=true` ;
-  aucune release → `upload=true` ; assets illisibles (502) → échec sans upload ; octets différents → échec sans upload.
-  Le garde refuse aussi de publier quand la release existe mais que sa lecture échoue : jamais de repli silencieux
-  sur `--clobber`. Le job signé reste donc vert sur une première publication et sur un rebuild identique, rouge sinon.
-- **Prouvé en CI le 24/10 au soir**, deux fois :
-  - run `40131704996` (tag `v1.0.26` sur `20ea27e`) — le garde **refuse** : `❌ l'APK publié (ae82fbac…) diffère du rebuild CI
-    (f0e6aecd…)`, « Publier » et « Vérifier les octets servis » sautées, release intacte (`updatedAt` `19:40:39Z`, taille
-    inchangée, octets servis retéléchargés = `ae82fbac…` = `dist/`).
-  - run `40132794711` (tag `v1.0.26` sur `3ceb9e2`, source du repli = amont archivé) — le garde **laisse passer** :
-    `✅ octets identiques : le rebuild n'apporte rien, aucun upload`, publication sautée, `✅ octets servis = livrable`.
-  Le run vert est le régime normal ; le rouge reste la preuve que le garde mord si les octets divergent. `check-release.sh`
-  vert sur les quatre étages dans les deux cas.
-- Le contrôle « layout TV confronté à la capture de l'amont » est **sauté** (`⏭️`) sur un clone sans APK amont : il dit qu'il
-ne juge pas, les autres gardes TV restent actifs. Sur la machine du mainteneur (amont présent) il mord toujours.
-
-## Smoke test du lecteur en conditions réelles (BlueStacks, v1.0.26, 24/10 au soir)
-
-- Ouverture depuis l'accueil (chaîne Recalbox, en direct) : `PlayerActivity` au premier plan en ~15 s, sans HOME ni relance.
-  Journal : `chaine pre-capture : recalbox`, `chaine captee : recalbox`, `chat affiche`, `chat restaure affiche`.
-- Lecture continue 22:24:08 → 22:33 (≈9 min) : `playlist nettoyee` toutes les ~2 s, **206 playlists** filtrées, aucun
-  `E Twouich`, aucun FATAL, aucun ANR ; `dumpsys media_session` = `state=3` (PLAYING) à chaque contrôle ; les images vidéo
-  diffèrent d'une capture à l'autre (le direct avance).
-- Chat : messages, follows et réponses de l'utilisateur (`endymi0n`) défilent sans interruption, y compris pendant la saisie.
-- Saisie : tap sur la pastille → `InputMethodManager showSoftInput view=… app:id/ET_SendMessage`, `inputType=1` ; texte visible
-  à l'écran avec curseur. **Rien n'a été envoyé** (pas de message publié dans le chat d'autrui) ; champ vidé ensuite.
-- Anti-pub : le sanitizer tourne sur **chaque** rafraîchissement de playlist (206 fois), **0 segment pub retiré** — aucun pod
-  SSAI servi pendant la fenêtre : c'est le branchement qui est prouvé, pas le retrait d'un pod.
-- **Défaut trouvé (RETOUR masque `SendMessageWindow`), corrigé en v1.0.28** — voir ci-dessous.
-
-Captures et journaux : non conservés (`work/` est jetable) ; les mesures ci-dessus en sont la trace.
-
-## RETOUR dans le lecteur : deux causes distinctes (corrigées en v1.0.28, 25/10)
-
-- **Cause 1 — garde inversé dans `onKeyDown`.** Le patch `PHONE_BACK_TV_NEW` sautait vers la branche téléphone
-  avec `if-nez` ; un téléphone rend **0** de `twouichTvInterface()`, donc le téléphone tombait dans la branche **TV**
-  (`setVisibility(8)` sur la barre) et la touche était consommée : barre masquée, aucun journal « RETOUR », second appui
-  qui sort du lecteur. Le retour de `twouichPhoneBack` était lu de la même façon inversée (`if-nez v0, :cond_1` :
-  un appui **non** consommé sortait par `return v3`). Corrigé en `if-eqz` aux deux endroits, avec deux contrôles dans
-  `test_smali_branches.py`.
-- **Cause 2 — plantage quand le champ a le focus.** Le champ porte un `OnKeyListener` de l'amont : sur RETOUR en
-  `ACTION_DOWN` il vidait le brouillon puis appelait `K1(false)`, qui lit `w2().e()` **sans garde** →
-  `FATAL EXCEPTION: java.lang.NullPointerException: Attempt to invoke virtual method 'boolean A6.g.q()' on a null object
-  reference`, pile `K1` ← `p0` ← `y6/m.onKey` ← `View.dispatchKeyEvent` (mesuré sur BlueStacks, clavier ouvert).
-  `_patch_chat_key_listener` rend la touche à `onKeyDown` sur téléphone (TV inchangée) : plus de `K1`, brouillon conservé.
-- **Comportement final, mesuré sur l'appareil (v1.0.28 / 174 → 175, `install -r`)** :
-  - clavier ouvert, champ focalisé → `RETOUR : clavier ferme, barre de saisie conservee`, `mInputShown=false`,
-    `topResumedActivity` reste `PlayerActivity`, dump : `SendMessageWindow` `[0,1184][720,1280]` et champ
-    `[12,1198][558,1265]` inchangés, texte `brouillonRETOUR` **conservé** (l'amont le vidait), 0 FATAL.
-  - sans clavier → `RETOUR : rendu a la chaine d'origine (touche non consommee)`, retour à `MainActivity` (sortie
-    standard, la chaîne d'origine décide) ; plus d'état « joueur ouvert sans barre ».
-  - réouverture de la chaîne : barre de nouveau présente avec son texte d'invite, même géométrie.
-- Captures (non conservées, `work/` est jetable) : `B1_avant.png` (clavier ouvert, brouillon) et `B2_apres.png`
-  (après RETOUR, barre et brouillon intacts), journal `log.txt`. Versions locales 1.0.27 (174, garde seul) et 1.0.28
-  (175, les deux correctifs) ; la 1.0.27 est restée locale, la 1.0.28 a été publiée (tag `v1.0.28`, voir
-  `CHANGELOG-twouich.md`).
-- **Vérification d'un livrable non publié** : `ALLOW_UPDATE_JSON_LAG=1 python patch/tests/test_apk.py` (sans la tolérance,
-  le test échoue à dessein — `update.json` doit continuer de décrire la release en ligne, la 1.0.26, pour l'updater des
-  utilisateurs ; on ne l'avance qu'au moment de la publication).
-
-## Lecteur téléphone : rendu, PiP et veille (publié en v1.0.29, 09/11)
-
-- **La moitié d'écran était une fausse bonne idée.** Le minimum de 1 356 px en portrait supposait
-  `resize_mode="zoom"` ; l'image 16:9 (686 px de haut à pleine largeur) était donc agrandie ~2× et recadrée de moitié
-  sur les côtés. Mesuré puis **rejeté** : rendu cassé. La vidéo reste au 16:9 calculé depuis la largeur, en mode `fit`
-  d'origine : `ExoPlayer [0,130][1220,816]` = 686 px, image entière, sans bandes ni recadrage.
-- **Piège de géométrie : minimum ≠ maximum.** `if-ge v10, v3` saute le relèvement quand la vidéo atteint déjà la
-  moitié ; `if-lt` saute exactement le cas à corriger. Deux formes de travail (moitié de zone utile, puis polarité
-  inversée) restent dans `patch.py` uniquement comme sources de migration vers la forme livrée.
-- **Piège d'écriture du layout.** Quand le chat est déjà au bon format, `rewritten == source` : la suppression du zoom
-  calculée en mémoire n'était jamais écrite (log « mode fit » puis fichier inchangé, mesuré le 09/11). Drapeau
-  `zoom_removed` + écriture dédiée ; un contrôle verrouille le cas.
-- **Veille : `if-eqz` sur un booléen Dalvik branche quand il est FAUX.** Le garde `onStop()` doit démarrer par
-  `if-eqz v1, :twouich_screen_off_not_finishing` (isFinishing()==false → vérifier la configuration), puis
-  `if-eqz v1, :twouich_screen_off_kept` (pas de recréation → garder la lecture). Avec `if-nez`, HOME démontait.
-  `invoke-super onStop()` reste toujours appelé.
-- **Preuves appareil (Poco, Android 16)** : HOME → `lecture maintenue (ecran eteint ou bureau)`, `state=PLAYING`,
-  service `mediaPlayback` au premier plan, aucun `setStreamEndDone` ; écran éteint → `AudioTrack state:started` et
-  playlist filtrée toutes les 2 s. Sur HOME, `disconnectFromSurface` est la perte de surface vidéo, pas l'arrêt.
-- **PiP** : `android:visibility="gone"` à l'insertion (et réparation des arbres déjà patchés), réaffiché/masqué avec
-  `ButtonGrid` par `twouichPhoneToggleControls`. Deux PiP restent hors du layout TV.
-- **Livrables** : `dist/Twouich_v1.0.29.apk` (SHA-256 `27f13bee…`, versionCode 176) publié avec `changelog.html` ;
-  l'ancien APK reste `dist/Twouich_v1.0.28.apk` (SHA-256 `62323f5b…`, versionCode 175). Tests de la release :
-  voir `CHANGELOG-twouich.md` (v1.0.29). `update.json` avancé après la publication.
-
-## Nettoyage du 10/12 : code mort, dossier de travail, garde orphelin
-
-- **Garde orphelin** : `patch/tests/test_vaft.py` existait mais n'était joué ni par la CI ni par un
-  script quelconque. Il est maintenant dans la liste unique `patch/tests/tests.txt` (voir plus bas).
-  Un garde qui ne s'exécute jamais ne garde rien.
-- **Valeurs figées dupliquées** : `patch.py` portait encore `DEFAULT_APK_NAME = "Twouich_v1.0.21.apk"`,
-  plus `--version-name v1.0.21` et `--version-code 168` en défaut. Un appel manuel sans argument
-  produisait un APK dont l'updater visait un asset inexistant. Ces défauts sont partis : `build.sh`
-  passe les valeurs, et sans elles on lit **l'arbre lui-même** (`apktool.yml`, nom d'APK dérivé).
-  La reprise sur une copie patchée (`TEST-DEVICE.md` §8.17) marche donc encore ; sa commande y est
-  corrigée, elle omettait `--release-date`, déjà obligatoire avant ce nettoyage.
-- **Constantes mortes** retirées : `CHAT_HINT` et `CHAT_HINT_LEGACY` (le texte vit dans
-  `patch/res/layout/include_send_chat_message_window_phone.xml`).
-- **Dossier de travail** : `work/inspect/` (arbre de décodage manuel du 06/11, regénérable par
-  `apktool d`), `work/published/` (copie de `dist/Twouich_v1.0.28.apk`, SHA-256 identique vérifié),
-  les `__pycache__/` et `dist/*.idsig` sont retirés. `work/` ne garde que les caches régénérés par le build de
-  vérification du 10/12 (`decoded/`, `build/`, `upstream/`) : désassemblage et recompilation coûtent plusieurs
-  minutes ; rien n'y est suivi par git.
-- **`.gitignore`** : `/work/` ignoré en bloc — rien n'y a jamais été suivi, et `git status` passait
-  d'un parcours de plusieurs centaines de Mo à 0,05 s.
-- **Aides mortes retirées** : `screen_has()` (`patch/device-ui.sh`) et `fail()`
-  (`patch/tests/test_device_ui.sh`) n'étaient appelées nulle part ; supprimées.
-- **Code mort, 2e passe** : `LFH_SIG` (`patch/normalize_apk.py`), `STAMP`
-  (`patch/tests/test_normalize_apk.py`) et `import re` (`patch/tests/test_sanitizer.py`) n'ont
-  aucune référence hors de leur définition (mesure AST et `git grep`) ; retirés. Le reste est
-  référencé : fixtures par les tests, `fake-adb.py` par `test_device_ui.sh`, `beta_144.apk` par
-  `build.sh` et `test_apk.py`, `check-release.sh` et `analyze_device_log.sh` par les procédures.
-  Gardés volontairement : `dist/` (trois APK publiés, historique local), `images/maj-*.jpg`
-  (aucun lien dans le dépôt ; gardées par prudence pour des notes de release hors dépôt, à retirer si
-  personne ne les réclame), `keys/` et `tools/` (ignorés).
-- **Les trois formes d'appel sont exécutées, pas supposées** : `build.sh` (cinq arguments) → APK non
-  signé `6b6d7092…` ; `python patch/patch.py --decoded work/decoded --release-date 2026.11.09`
-  (valeurs lues dans `apktool.yml`) → exit 0 ; procédure de `TEST-DEVICE.md` §8.17 sur une copie de
-  l'arbre, deux passes → `diff -rq` vide. `check_phone_geometry.py` ne simule plus un `sys.argv` :
-  `main()` n'y est jamais appelé, ces valeurs étaient mortes.
-- **`AGENTS.md` est en `skip-worktree`** : sa modification (une ligne, `test_vaft.py`) est sur disque
-  mais `git status` ne la montre pas. Rien n'a été changé à ce drapeau.
-- **Vérifications** : suite complète rejouée ; les compteurs vivent dans « Tests locaux », seule source.
-  `SKIP_SIGNING=1 bash patch/build.sh` exit 0, APK non signé `6b6d7092…` et 2 241 entrées canonisées
-  (même empreinte qu'avant la passe). Les deux entrées `device` qui demandent une installation ou une
-  navigation manuelle restent non jouées (voir « Tests locaux »). Rien n'est commité.
-
-## Liste unique des tests (10/12)
-
-- **Une seule source** : `patch/tests/tests.txt`. Chaque ligne porte ses portées (`ci`, `behaviour`,
-  `local`, `release`, `device`, `radar`) et la commande, jouée depuis la racine. Quatre lecteurs : la CI
-  build (`--check` puis `--scope ci`, un seul step par job), le job radar (`--check` puis `--scope
-  radar`), `test_script_paths.py` (portée `behaviour`, rejouée hors du dépôt) et
-  `AGENTS.md` §5, qui renvoie au fichier sans recopier la liste. Le job release vérifie le livrable par
-  `--scope release` : plus aucun workflow ne nomme un test en direct.
-- **Garde anti-orphelin** : `run_tests.py --check` traite **tout fichier de `patch/tests/`**
-  comme un test (sauf le lanceur et `fixtures/`), et tout `patch/test*.sh` — pas seulement les
-  noms `test_` / `check_`. Il refuse une commande en double, une portée inconnue ou vide, un
-  script absent, et, pour les commandes littérales, un test nommé en direct dans un `run:`
-  de **n'importe quel** workflow : tout `.github/workflows/`, `.yml` ou `.yaml`,
-  sous-dossiers compris. Seules les valeurs `run:` sont lues :
-  les métadonnées (`name:`, `env:`, `paths:`) passent.
-  Les continuations `\` sont rejointes (un `\` final impair, hors single quotes),
-  donc `patch/te\` + `st_apk.py` est vu comme `patch/test_apk.py`. Un antislash pair ne joint pas.
-  Chaque ligne est découpée sur `;`, `&&`, `&`, `|` et les parenthèses, guillemets et commentaire
-  respectés ; seules les commandes qui commencent par une affectation, un mot réservé, un
-  interpréteur, un lanceur ou un chemin exécutable sont examinées :
-  `echo "test_apk"`, `ls patch/tests`, `echo test_apk; python -m pip` et
-  `python -m pip --version  # test_apk.py` passent. Quatre règles :
-  un nom de test sans extension (`test_apk`, `check-secrets`), avec ou sans `.py`, chemin,
-  guillemets ou `-m` ; tout `patch/test…` autre que `run_tests.py` (dossier et glob compris) ;
-  un motif à métacaractère qui correspond à un script de la liste
-  (`patch/check-*.py`) ; les lanceurs (`pytest`, `unittest`, `tox`, `nox`). Il tourne en CI et au
-  job radar avant leur portée. Sonde du 10/12, hors suite : 33/33 formes d'exécution refusées,
-  11/11 formes inoffensives acceptées. État de la suite et nombre de workflows : « Tests locaux ».
-  Limites assumées : le scan textuel ne suit pas une valeur construite ou lue ailleurs
-  (variable d'une ligne précédente, nom reconstruit par variables, backticks, fichier, pipe) ;
-  le contenu d'un heredoc n'est pas examiné.
-- **Preuve de morsure** : `test_run_tests_check.py` (portée `ci,behaviour`) monte un
-  répertoire de workflows jetable hors du dépôt, puis le supprime. Un `run:` en bloc nommant
-  `test_apk.py` et un `run:` en ligne nommant `test_script_paths.py` font sortir le CLI `--check`
-  avec le code 1 ; le KO donne le fichier, la ligne et le nom du test, et un seul défaut. Un
-  workflow qui passe par `run_tests.py` sort 0, même quand un `name:` de step et un `env:` nomment
-  un test — seules les valeurs `run:` sont lues — et le vert revient dès que le fautif est retiré.
-  Il exige aussi que le dépôt réel passe `--check`, que le scan couvre tous les workflows, et que son
-  propre chemin figure dans `tests.txt` portée `ci` : sans cette ligne, `--check` voit un orphelin
-  et ce test échoue.
-- **Effet** : `test_brand.py` et `test_apk.py` restent hors CI ordinaire (portées `local` : polices
-  Windows et APK signé ; `release` : après le build signé) ; `test_radar.py`, `test_normalize_apk.py`
-  et `test_analyzer.sh` entrent dans la portée `ci`, où ils ne tournaient pas.
-
-## Reproductibilité signée, exécutable (10/12)
-
-- **Commande** : `bash patch/check-reproducible.sh`. Un seul appel : copie de la référence **avant**
-  le build (`patch/build.sh` efface `dist/`), rebuild signé, comparaison octet pour octet, puis
-  relecture de `zipalign verified` et `signature verified [v1, v2, v3]`. Code 1 et message clair si
-  les octets diffèrent. `SKIP_SIGNING` est ignoré : sans signature, `build.sh` laisse `dist/` intact et
-  la comparaison ne prouverait rien (faux vert mesuré). La copie de travail et tout `*.idsig` partent
-  dans un `trap` ; si le build s'interrompt avant d'écrire `dist/`, la référence par défaut y est
-  remise, jamais une référence passée en argument.
-- **Test négatif** : `bash patch/check-reproducible.sh <copie-altérée>` sort en code 1
-  (« rebuild DIFFÉRENT de la référence »). Éprouvé le 10/12 sur une copie du livrable avec un octet
-  changé, pas supposé.
-- **Mesure** : builds signés identiques au témoin et à l'asset servi par la release v1.0.29
-  (`cmp` = 0), y compris après `rm -rf work/decoded work/build` (chaîne à neuf). SHA-256 et taille
-  sont en tête de ce fichier : pas de troisième copie ici. Certificat `CN=Twouich`, alias
-  `twouich-dev`, empreinte `C6:A1:10:9A:…:FB:13`.
-- **Avant chaque tag.**
-
-## Évolutions proposées, non faites (10/12)
-
-1. **`dist/` versionné ou non** : trois APK (33 Mo) y vivent sans règle. Proposer soit de garder
-   seulement le dernier livrable, soit de documenter que `dist/` est l'historique local.
-2. **`patch.py` en modules** : 5 780 lignes dans un fichier. Un découpage par étape
-   (greffon / identité / téléphone / contrôles) rendrait la revue d'une bêta amont plus sûre ; à faire
-   hors release, avec `test_script_paths` et `test_smali_branches` comme filet.
-3. **Journal de session formaté** : `memory.md` dépasse 300 lignes et référence des traces disparues
-   (`work/device-test/`, `work/smoke_*`). Déplacer l'historique daté dans `JOURNAL.md` garderait
-   `memory.md` comme état courant, ce qu'il prétend être.
-
-## Release v1.0.30 (10-11/12/2026)
-
-- Version de maintenance : aucun changement de comportement de l'application.
-- CI : run tag [48677782716](https://github.com/Endymi0n74/Twouich/actions/runs/48677782716) vert — build signé, tests `ci` + `release`, publication de l'APK et de `changelog.html`, octets servis vérifiés.
-- APK publié : 11 323 517 octets, SHA-256 `ecfccb9d8418b5f58bcd9b9905b8a2caa5ddf3e792f8d19a47b4a164fea2981d` ; le rebuild local et l'asset servi sont identiques.
-- `update.json` annoncé après la publication (`ReleaseDate` exacte `2026-12-11T00:03:11Z`).
-- `check-release.sh` : **4/4 vert** après le push de l'annonce — `update.json` → tag → assets → octets servis ; SHA local = servi (`ecfccb…`).
+- Historique daté : `JOURNAL.md` — repli baseline, releases v1.0.25 à
+  v1.0.30, nettoyages, table `dist/`, découpage et preuve finale.
+- Campagnes appareil : `DEVICE-JOURNAL.md`.
+- Audit et leçons de mesure : `AUDIT.md`.
+- Procédures de test terrain : `TEST-DEVICE.md`.

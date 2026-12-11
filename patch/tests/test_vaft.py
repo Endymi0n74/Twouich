@@ -132,7 +132,10 @@ def main() -> int:
           and data_source.count("->twouichSetChannel(Ljava/lang/String;)V") == 1)
     check("capture : login de plus de 25 caracteres refuse",
           "const/16 v1, 0x19" in data_source and "if-gt v0, v1, :done" in data_source)
-    patch = (HERE.parent / "patch.py").read_text(encoding="utf-8")
+    patch_dir = HERE.parent / "patchlib"
+    patch = "\n".join(
+        p.read_text(encoding="utf-8") for p in sorted(patch_dir.glob("*.py"))
+    )
     check("capture : posee dans onCreate et dans x3 (point d'ecriture unique)",
           "install_early_channel_capture(final)" in patch
           and "secours anti-pub : deeplink" in patch

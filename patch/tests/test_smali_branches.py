@@ -35,6 +35,17 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SMALI = HERE.parent / "smali" / "com" / "twouich" / "adblock"
 PATCHER = HERE.parent / "patch.py"
+# Les greffes sont reparties par etape dans patch/patchlib/ : les contrôles
+# textuels lisent l'ensemble, dans l'ordre où les constantes et les gabarits
+# sont definis, puis l'orchestrateur.
+PATCH_SOURCES = [
+    HERE.parent / "patchlib" / name
+    for name in ("constants.py", "greffon.py", "identite.py", "telephone.py",
+                 "controles.py", "common.py")
+] + [PATCHER]
+PATCHER_TEXT = "\n".join(
+    p.read_text(encoding="utf-8") for p in PATCH_SOURCES if p.is_file()
+)
 
 # Opcodes ambigus : leur nom se lit naturellement a l'envers de la semantique
 # Dalvik. On impose l'emploi des formes non ambigues (eqz/nez/ltz/lez).
@@ -380,7 +391,7 @@ def main():
     )
 
     # --- 8. L'updater doit lire la version installée, pas un plancher figé -----
-    patcher = PATCHER.read_text(encoding="utf-8")
+    patcher = PATCHER_TEXT
     check(
         "Updater : comparaison avec PackageManager",
         "PackageManager;->getPackageInfo" in patcher
@@ -859,7 +870,9 @@ def main():
     # ouvraient autre chose, le titre n'etait pas cliquable, et les entrees
     # « Login (Preferred)/(Web)/with Turbo » restaient dans un menu que le doigt
     # n'atteint pas — le telephone etait impossible a connecter.
-    login_block = patcher[patcher.index("LOGIN_METHODS = ("):patcher.index("def patch_phone_login")]
+    # LOGIN_METHODS vit dans constants.py ; la borne haute est la constante
+    # suivante du meme module, pas une fonction d'un autre module.
+    login_block = patcher[patcher.index("LOGIN_METHODS = ("):patcher.index("CARD_LAYOUTS = (")]
     title_block = patcher[patcher.index("LOGIN_TITLE_MARKER = "):patcher.index("LOGIN_METHODS = (")]
     LOGIN_MARKER_OK = (
         "LOGIN_TITLE_MARKER = \"    sget p1, Lcom/s0und/s0undtv/n;->k:I\\n\"" in patcher
@@ -942,7 +955,7 @@ def main():
     anchor_src = patcher[patcher.index("PHONE_SCREEN_OFF_ANCHOR = "):
                          patcher.index("PHONE_SCREEN_OFF_O3 = ")]
     veille_fn = patcher[patcher.index("def _patch_screen_off_stop("):
-                        patcher.index("# --- Interface TV")]
+                        patcher.index("def use_tv_interface_guard(")]
     check("veille : le garde enveloppe tout le demontage, pas le seul o3()",
           "->w2()LG6/i;" in anchor_src
           and "body[:anchor]" in veille_fn

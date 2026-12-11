@@ -77,6 +77,22 @@ EN_SECTION_RE = re.compile(r"^## What's new in (v[0-9][\w.]*)")
 # anglais resté sans traduction — c'est le trou qui a laissé README.en.md
 # glisser jusqu'en v1.0.20 pendant que le français avançait.
 WHATS_NEW_EN: dict[str, list[str]] = {
+    "v1.0.31": [
+        "**A wrong key can no longer publish.** `patch/build.sh` signs in "
+        "`work/build`, checks zipalign, the v1+v2+v3 schemes and "
+        "`CERT_SHA256`, and only then replaces `dist/`. Another key stops the "
+        "build (code 1) with no new deliverable; the APK already present stays "
+        "intact.",
+        "**The work folder can be cleaned.** `patch/clean-work.sh` simulates "
+        "by default and deletes on `--apply`; `dist/`, `keys/`, `tools/` and "
+        "the upstream APKs are protected. Test 73/73.",
+        "**`patch.py` is split.** The CLI is 127 lines and calls "
+        "`patch/patchlib/` (`greffon`, `identite`, `telephone`, `controles`, "
+        "`constants`, `common`). The deliverable keeps its bytes.",
+        "**`dist/` is checked in one go.** `patch/check-dist.sh` re-reads each "
+        "APK signature then compares it with the asset of its release (4/4). "
+        "The offline test is 27/27; the signature guard is covered by 37/37.",
+    ],
     "v1.0.30": [
         "**Maintenance release.** No app behaviour change: test tooling, "
         "reproducibility and documentation. APK: `Twouich_v1.0.30.apk` "
@@ -188,7 +204,7 @@ WHATS_NEW_EN: dict[str, list[str]] = {
         "on every visible-frame change, with an anti-loop guard.",
         "No message was sent during validation; no session was lost "
         "(`adb install -r`, `firstInstallTime` preserved). Measurement details "
-        "and recipes: `TEST-DEVICE.md` § 8.26.",
+        "and recipes: `DEVICE-JOURNAL.md` § 8.26.",
     ],
 }
 

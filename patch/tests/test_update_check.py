@@ -67,7 +67,6 @@ HERE = Path(__file__).resolve().parent
 # TWOUICH_DECODED=/tmp/decoded python patch/tests/test_update_check.py
 DECODED = Path(os.environ.get("TWOUICH_DECODED", HERE.parent.parent / "work" / "decoded"))
 A_SMALI = DECODED / "smali_classes2" / "com" / "s0und" / "s0undtv" / "helpers" / "a.smali"
-PATCHER = HERE.parent / "patch.py"
 
 checks = []
 
@@ -257,12 +256,13 @@ def main():
             text.find("->g()I") < text.find("->i()I") != -1,
             "l'ordre du dispatch canal/versions a changé : relire la table de vérité",
         )
-        if PATCHER.is_file():
-            patcher = PATCHER.read_text(encoding="utf-8")
+        constants = HERE.parent / "patchlib" / "constants.py"
+        if constants.is_file():
+            patcher = constants.read_text(encoding="utf-8")
             check(
-                "patch.py garde la recette du patch v1.0.0",
+                "les constantes gardent la recette du patch v1.0.0",
                 "UPDATE_VERSION_CALL" in patcher and "UPDATE_VERSION_METHOD" in patcher,
-                "la recette de comparaison a disparu de patch.py",
+                "la recette de comparaison a disparu de patch/patchlib/constants.py",
             )
 
     # ── rapport ──────────────────────────────────────────────────────────────
