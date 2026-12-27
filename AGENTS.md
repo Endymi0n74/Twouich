@@ -1,4 +1,4 @@
-# AGENTS.md — Twouich
+# AGENTS.md — TwouichTV
 
 Instructions pour tout agent (IA ou humain) qui travaille dans ce dépôt.
 État courant : `memory.md`. Historique daté : `JOURNAL.md`. Audit : `AUDIT.md`. Procédures terrain : `TEST-DEVICE.md`. Campagnes appareil datées : `DEVICE-JOURNAL.md`. Évolutions proposées : `EVOLUTIONS.md`.
@@ -11,12 +11,12 @@ Instructions pour tout agent (IA ou humain) qui travaille dans ce dépôt.
 ## 1. Portée
 - Tu travailles uniquement dans `D:\Codex\Twouich`.
 - Ne touche pas aux projets voisins (`TwVodNoAdsJCed`, `TwitchDroid`). Leurs conventions ne s'appliquent pas ici.
-- Ce dépôt est un fork Android TV de S0undTV avec un greffon anti-pub. Ce n'est ni un projet JavaScript ni un userscript.
+- Ce dépôt est un fork Android TV de S0undTV avec un greffon anti-pub : TwouichTV, TV seule depuis la v1.0.34 (la couche téléphone est retirée). Ce n'est ni un projet JavaScript ni un userscript.
 
 ## 2. Règles d'or
 1. **Aucun commit, push, release ou tag** sans demande explicite. Le travail reste sur disque.
 2. **`patch/` est la source de vérité.** `work/` est jetable et régénéré par `patch/build.sh`. Ne jamais l'éditer à la main.
-3. **Ne jamais versionner** `keys/`, `tools/`, `work/` (voir `.gitignore`). `dist/` est l'historique local des livrables publiés : chaque APK qui s'y trouve doit être identique à un asset de release (SHA-256 vérifié) ; les trois APK déjà suivis (v1.0.25, v1.0.28, v1.0.29) restent dans git, tout nouvel APK est ignoré et reste local. La clé `keys/twouich.keystore` est irremplaçable : sans elle, aucune mise à jour ne s'installe par-dessus la version déployée.
+3. **Ne jamais versionner** `keys/`, `tools/`, `work/` (voir `.gitignore`). `dist/` est l'historique local des livrables publiés : chaque APK publié qui s'y trouve doit être identique à un asset de release (SHA-256 vérifié) ; les candidats locaux non publiés (v1.0.32, v1.0.34) y restent tant qu'aucune release ne les remplace ; les trois APK déjà suivis (v1.0.25, v1.0.28, v1.0.29) restent dans git, tout nouvel APK est ignoré et reste local. La clé `keys/twouich.keystore` est irremplaçable : sans elle, aucune mise à jour ne s'installe par-dessus la version déployée.
 4. **Ne jamais changer** : le nom de paquet `com.s0und.s0undtv`, la clé de signature, ni baisser le `versionCode`. Ces changements cassent les mises à jour ou sont refusés par Android et l'updater.
 5. Les valeurs figées (SHA-256 upstream, `versionCode`, `versionName`, nom du livrable) vivent dans `patch/build.sh`. Ne les duplique nulle part, sauf dans `update.json` si le schéma l'exige.
 
@@ -48,7 +48,7 @@ bash patch/build.sh   # APK upstream → apktool d → patch.py → apktool b �
 ```
 - Outils requis dans `tools/` : `apktool-3.0.3.jar`, `uber-apk-signer.jar`.
 - **Certificat** : `build.sh` signe dans `work/build`, vérifie zipalign, v1+v2+v3 et `CERT_SHA256`, puis seulement ensuite remplace `dist/`. Une clé différente arrête le build (code 1) sans nouveau livrable ; l'ancien reste intact.
-- Le détail des étapes vit dans `patch/patchlib/` : `greffon.py`, `identite.py`, `telephone.py` (lecteur téléphone : empilement, chat, PiP, clavier, retour), `mobile_ui.py` (peau téléphone : coquille, cartes, écran de chaîne, panneaux du lecteur, navigation), `controles.py` (constantes et utilitaires partagés dans `constants.py` et `common.py`). `patch.py` ne garde que le CLI et l'ordre des étapes : un ajout va dans l'étape concernée, pas dans `patch.py`.
+- Le détail des étapes vit dans `patch/patchlib/` : `greffon.py` (smali, Firebase, services de premier plan, self-test, updater), `identite.py` (marque, manifeste, pages, « Application info »), `controles.py` (contrôles de l'arbre, dont `check_no_phone`), constantes et utilitaires partagés dans `constants.py` et `common.py`. `patch.py` ne garde que le CLI et l'ordre des étapes : un ajout va dans l'étape concernée, pas dans `patch.py`. La version est TV seule : ne jamais réintroduire de greffon téléphone (paquet `com/twouich/phone`, layouts téléphone, `PlayerKeepAlive`, `TapClick`), les contrôles le refusent.
 - `patch.py` (via `patchlib/greffon.py`) pose deux points d'accroche (`z3/u$b.a()` et `MainApp.onCreate()`). Si l'un disparaît dans une beta, le script s'arrête : c'est voulu.
 - Les étapes de `patch/patchlib/` **échouent bruyamment** si un motif upstream a changé. Ne jamais assouplir le motif pour faire taire l'erreur : c'est le signal qu'une nouvelle beta demande d'adapter le patch.
 - **Identité visuelle** : ne jamais retoucher un visuel dans `work/decoded/res/`. Modifie `patch/branding/make_brand.py`, réémets les assets (`python patch/branding/make_brand.py emit`), et laisse `patchlib/identite.py` les recopier. Les six captures du tutoriel ne se recadrent ni ne s'éditent (`patch/branding/tutorial/`).

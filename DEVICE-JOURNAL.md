@@ -2581,3 +2581,64 @@ OK ; `test_phone_shell.py` 79 OK ; `test_sync_readme.py` 29 OK ;
 `test_update_check.py` 26/26 ; `test_vaft.py` 20/20 ; `run_tests.py --check`
 (25 entrées) ; CI 19/19 ; `check-secrets.py` 0 secret.
 
+### 8.32 v1.0.34 TV seule sur la Freebox POP : installation en place, identité TwouichTV, lecture réelle (27/12/2026)
+
+Build `37327b3a…` (`dist/Twouich_v1.0.34.apk`, 11 235 074 o, versionCode 181,
+107 contrôles OK, non publié). Appareil : **Freebox Player POP** (`fbx8am`,
+Android 10 / API 29, 1920×1080 à 320 dpi, `192.168.1.24:5555` ; autorisation
+ADB acceptée à la télécommande le jour même). État avant : `v1.0.31`
+(versionCode 178), installée le 16/09/2026, mise à jour le 17/12/2026.
+
+- **Self-test sans installation** (`test-selftest.sh --serial 192.168.1.24:5555`,
+  sonde `app_process` sur l'APK du livrable) : `SELFTEST 31/31 verifications,
+  flux filtre : 328 octets` (exit 0).
+- **Installation en place** (`test-device.sh --install-only`) : `Success` ;
+  `versionCode=181 versionName=v1.0.34`, `lastUpdateTime=2026-12-27
+  19:15:13`, `firstInstallTime` inchangé → données et session Twitch
+  conservées. `sha256sum` du `base.apk` **sur l'appareil** et après `pull` :
+  `37327b3a…dc4ff4` = livrable local.
+- **Self-test au lancement** (`test-selftest.sh --in-app`) :
+  `SELFTEST 31/31 verifications, flux filtre : 328 octets` (19:15:33).
+- **Accueil TV** : rails « Followed (2) » (JLTomy 9 202 viewers…) et
+  « Followed Channels (19) » (Alienware → Recalbox), dock « Live Stream
+  History / VOD History / Français / Settings », session Twitch intacte ;
+  aucune trace d'interface téléphone.
+- **Pages au nom TwouichTV** (D-pad) : `PrivacyPolicyActivity` →
+  « Politique de confidentialité — TwouichTV » ; `AboutActivity` →
+  « TwouichTV — an Android TV client for Twitch » ; `ChangeLogActivity` →
+  « TwouichTV v1.0.34 (2026.12.27) ».
+- **Navigation du panneau Réglages** : sur la Freebox, c'est une **rangée
+  horizontale** (touches GAUCHE/DROITE) ; `nav "About"` n'y réussit jamais
+  (le nœud focusé est un `FrameLayout` sans `text`, en axe bas comme en axe
+  droit : 30 déplacements sans l'atteindre). Chemin mesuré : ouvrir
+  « Settings », aller à droite jusqu'à « Privacy policy » (dernière tuile),
+  puis GAUCHE ×2 (« Changelog » puis « About ») et valider.
+- **Direct 1 — Niniste** (549 viewers) : `chaine pre-capture : niniste`,
+  `chaine captee : niniste` ; lecture active (décodeur AAC, tampons,
+  `com.s0und.s0undtv` en lecture audio) ; capture `test-live.sh` 300 s :
+  **147 playlists nettoyées, 0 pub retirée, 0 erreur de lecture, 0 marqueur
+  inconnu** → ✅ contenu traversé sans pod (aucune pub servie). Une capture
+  d'écran de `PlayerActivity` est noire (surface vidéo non capturée par
+  `screencap`) ; le dump `uiautomator` montre le chat.
+- **Direct 2 — JLTomy** (9 202 viewers) : `chaine captee : jltomy` ; 300 s :
+  **150 playlists nettoyées, 0 pub retirée, 0 erreur, 0 marqueur inconnu**
+  → ✅ contenu traversé sans pod.
+- **Piège du lanceur** : premier appel de `test-live.sh` par une commande
+  dont la ligne contenait `logcat` (un `mv` vers
+  `work/device-test/logcat-live-27-12.txt` en tête de commande) : le
+  nettoyage des clients logcat résiduels (PowerShell `*logcat*`) a tué le
+  lanceur et ses parents (« 2 client(s) logcat résiduel(s) — arrêt »),
+  avant le démarrage de la capture. Corrigé dans `patch/test-live.sh` : les
+  lignes de commande contenant `test-live` sont exclues du nettoyage
+  (PowerShell et Unix), filtre commun aux deux requêtes ; rejoué avec une
+  ligne de commande contenant `logcat` → capture démarrée, verdict rendu,
+  exit 0.
+- **État final** : direct fermé (BACK), accueil de l'app puis launcher
+  Freebox au premier plan ; 0 `FATAL EXCEPTION`, 0 `SELFTEST KO` ; fichiers
+  de sonde retirés de `/data/local/tmp` (reste `twouich-153.apk`, campagne
+  antérieure). **Non observé** : coupure publicitaire réelle (aucune pub
+  servie en 10 min sur deux chaînes), mise à jour automatique (rien de plus
+  récent n'est publié : `update.json` reste v1.0.33, 180 < 181), nom sous
+  l'icône du lanceur (l'accueil Freebox n'affiche pas les applis
+  installées).
+

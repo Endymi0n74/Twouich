@@ -3,16 +3,24 @@
 Objectif : prouver, avec les traces de l'appareil lui-même, que les plages publicitaires sont
 retirées **pendant** une coupure réelle — et pas seulement que l'app « a l'air de marcher ».
 
-## État courant — 11/12/2026
+## État courant — 27/12/2026
 
 | Point | Valeur |
 |---|---|
-| Version validée sur appareil | **`v1.0.29`** (versionCode 176), mesure du **11/12/2026** (Xiaomi 24095PCADG, Android 16) |
-| Verdict self-test | **`SELFTEST 31/31 verifications, flux filtre : 328 octets`**, au lancement de l'app. |
-| Version publiée | **`v1.0.30`** (versionCode 177, 10/12/2026) — code du filtre inchangé depuis la v1.0.29 |
+| Version validée sur appareil | **`v1.0.34`** (versionCode 181), mesure du **27/12/2026** (Freebox Player POP, Android 10) — candidate locale non publiée |
+| Verdict self-test | **`SELFTEST 31/31 verifications, flux filtre : 328 octets`** — sonde `app_process` sur le dex du livrable, puis au lancement de l'app installée |
+| Octets installés | SHA-256 `37327b3a…dc4ff4` = `dist/Twouich_v1.0.34.apk` (relevé sur l'appareil et après `pull`) |
+| Version publiée | **`v1.0.33`** (versionCode 180, 27/12/2026) — `update.json` la décrit |
 
-La v1.0.30 ne change pas le code du filtre : le `31/31` de la v1.0.29 vaut pour les deux. Il n'a
-pas été rejoué sur les octets de la v1.0.30.
+La v1.0.34 est la version TV seule renommée TwouichTV : interface TV intacte (rails « Followed (2) »
+et « Followed Channels (19) », session Twitch conservée), pages À propos, Nouveautés
+(`TwouichTV v1.0.34 (2026.12.27)`) et confidentialité (`Politique de confidentialité — TwouichTV`)
+au nom TwouichTV. Lecture réelle : deux captures de 5 min (Niniste 147 playlists, JLTomy 150
+playlists), `chaine captee` tracée pour chacune, 0 erreur de lecture, 0 marqueur inconnu, **aucune
+pub servie pendant la capture** (pas de retrait réel observé) ; le retrait est prouvé par le
+self-test 31/31 sur les octets du livrable. Mise à jour automatique non rejouée : rien de plus
+récent n'est publié (`update.json` reste sur la v1.0.33, 180 < 181). Détail : `DEVICE-JOURNAL.md`
+§ 8.32.
 
 ## Par objectif — la commande et sa section
 
@@ -642,6 +650,7 @@ horodatages des retraits, les replis proxy et les erreurs de lecture, puis concl
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | l'app officielle S0undTV est installée | `--fresh` (les deux signatures ne cohabitent pas) |
 | `INSTALL_FAILED_VERSION_DOWNGRADE` | version installée plus récente | `--fresh` |
 | capture vide ou seulement le self-test, 0 playlist | app pas encore lancée, mauvaise build, ou téléphone verrouillé (`PlayerActivity` invisible) | `adb logcat -c` puis relancer la lecture ; vérifier `versionName` ; déverrouiller (voir § 2, pièges du 11/12/2026) |
+| `test-live.sh` s'arrête sur « N client(s) logcat résiduel(s) — arrêt » sans capture | le nettoyage des clients logcat tuait le lanceur lui-même quand sa ligne de commande contenait `logcat` (ex. `mv` ou redirection vers `logcat-live.out`) | corrigé le 27/12 : les lignes de commande `*test-live*` sont exclues du nettoyage (PowerShell et Unix) ; sinon lancer le script sans `logcat` dans la ligne de commande |
 | `push`/`pm install` introuvable alors que l'APK existe | Git Bash réécrit `/data/local/tmp/…` en chemin Windows | le script force déjà `MSYS_NO_PATHCONV=1` ; à la main : `MSYS_NO_PATHCONV=1 adb push … /data/local/tmp/…` |
 | émulateur figé après un échec | `adbd` de BlueStacks bloqué | *Paramètres → Avancé → ADB* hors/marche, ou redémarrer l'instance |
 

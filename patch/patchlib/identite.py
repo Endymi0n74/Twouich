@@ -37,7 +37,7 @@ def replace_in_style(path: pathlib.Path, style: str, old: str, new: str, what: s
 
 def install_branding(decoded: pathlib.Path, here: pathlib.Path, version_name: str,
                      release_date: str) -> dict[str, str]:
-    print("[2/5] Identité Twouich (écran de démarrage, icônes, bannière, nom)")
+    print("[2/5] Identité TwouichTV (écran de démarrage, icônes, bannière, nom)")
     res = here / BRAND_RES
     if not (here / BRAND_JSON).is_file() or not res.is_dir():
         fail(f"assets de marque absents ({here / BRAND_DIR}) — lancer : {BRAND_EMIT}")
@@ -61,7 +61,7 @@ def install_branding(decoded: pathlib.Path, here: pathlib.Path, version_name: st
     replace_once(
         strings,
         "section -> S0undTV. Notifications should be turned ON.",
-        "section -> Twouich. Notifications should be turned ON.",
+        "section -> TwouichTV. Notifications should be turned ON.",
         "nom dans le résumé de la notification de test",
     )
     manifest = decoded / "AndroidManifest.xml"
@@ -130,7 +130,7 @@ def install_branding(decoded: pathlib.Path, here: pathlib.Path, version_name: st
     replace_once(
         decoded / "res" / "values" / "arrays.xml",
         "<item>Red (default)</item>",
-        "<item>Twouich</item>",
+        "<item>TwouichTV</item>",
         "réglages : libellé de l'accent par défaut",
     )
 
@@ -142,7 +142,7 @@ def install_branding(decoded: pathlib.Path, here: pathlib.Path, version_name: st
     #    La date affichée est une constante de build (build.sh) — pas today() :
     #    sinon chaque journée de rebuild change les octets du livrable.
     about = decoded / "assets" / "S0undTV_about.html"
-    replace_once(about, ABOUT_OLD, ABOUT_NEW, "page À propos : en-tête Twouich")
+    replace_once(about, ABOUT_OLD, ABOUT_NEW, "page À propos : en-tête TwouichTV")
     replace_once(about, "background-color: #a30f2d00;", "background-color: #0e0e10;",
                  "page À propos : fond")
     # L'ancien contact block contenait le Discord et le test beta. Les crédits
@@ -200,7 +200,7 @@ def install_branding(decoded: pathlib.Path, here: pathlib.Path, version_name: st
         version=version_name, date=release_date
     )
     changelog_source = changelog.read_text(encoding="utf-8")
-    heading_start = f"<h1>Twouich {version_name} ("
+    heading_start = f"<h1>TwouichTV {version_name} ("
     date_start = changelog_source.find(heading_start)
     date_end = changelog_source.find(")</h1>", date_start)
     if date_start >= 0 and date_end >= 0:
@@ -214,22 +214,22 @@ def install_branding(decoded: pathlib.Path, here: pathlib.Path, version_name: st
             log(f"mis à jour : page Nouveautés : date {current_heading} → {release_date}")
         else:
             log("déjà appliqué : page Nouveautés : entrée Twouich")
-    elif f"<h1>Twouich {version_name}" in changelog_source:
+    elif f"<h1>TwouichTV {version_name}" in changelog_source:
         fail(f"page Nouveautés : date de {version_name} introuvable pour mise à jour")
     else:
         # Un arbre déjà patché par une version ANTÉRIEURE ne contient plus le
         # bloc `beta_144` : c'est exactement le cas du repli `BASELINE_URL`, qui
         # part de notre dernière release publiée — sa page Nouveautés cite SA
-        # version (`Twouich v1.0.25 (2026.10.24)`). Exiger le bloc d'origine y
+        # version (`TwouichTV v1.0.25 (2026.10.24)`). Exiger le bloc d'origine y
         # échouait, donc tout clone neuf (et la CI) tombait ici au premier bump.
-        # On réécrit alors le titre de l'entrée Twouich existante.
+        # On réécrit alors le titre de l'entrée TwouichTV existante.
         previous = re.search(
-            r"<h1>Twouich (v[0-9][^<(]*?) \(([^)]*)\)</h1>", changelog_source
+            r"<h1>TwouichTV (v[0-9][^<(]*?) \(([^)]*)\)</h1>", changelog_source
         )
         if previous:
             changelog.write_text(
                 changelog_source[:previous.start()]
-                + f"<h1>Twouich {version_name} ({release_date})</h1>"
+                + f"<h1>TwouichTV {version_name} ({release_date})</h1>"
                 + changelog_source[previous.end():],
                 encoding="utf-8", newline="\n",
             )
@@ -239,7 +239,7 @@ def install_branding(decoded: pathlib.Path, here: pathlib.Path, version_name: st
                 changelog,
                 CHANGELOG_OLD,
                 changelog_new,
-                "page Nouveautés : entrée Twouich",
+                "page Nouveautés : entrée TwouichTV",
             )
     replace_once(changelog, "background-color: #a30f2d;", "background-color: #0e0e10;",
                  "page Nouveautés : fond rouge → sombre")

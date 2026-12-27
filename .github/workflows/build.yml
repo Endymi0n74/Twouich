@@ -85,8 +85,8 @@ jobs:
         shell: bash
         run: |
           V="$(sed -n 's/^VERSION_NAME=//p' patch/build.sh | head -1 | tr -d '"')"
-          grep -q "Twouich $V" work/decoded/assets/S0undTV_changelog.html
-          grep -q "Twouich" work/decoded/assets/S0undTV_about.html
+          grep -q "TwouichTV $V" work/decoded/assets/S0undTV_changelog.html
+          grep -q "TwouichTV" work/decoded/assets/S0undTV_about.html
 
       - name: Upload de l'APK non signé (diagnostic)
         if: always()

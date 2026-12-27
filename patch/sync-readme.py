@@ -106,6 +106,41 @@ EN_SECTION_RE = re.compile(r"^## What's new in (v[0-9][\w.]*)")
 # anglais resté sans traduction — c'est le trou qui a laissé README.en.md
 # glisser jusqu'en v1.0.20 pendant que le français avançait.
 WHATS_NEW_EN: dict[str, list[str]] = {
+    "v1.0.34": [
+        "**The phone version is removed.** Deleted: `patch/patchlib/telephone.py` "
+        "(2,557 lines) and `mobile_ui.py` (1,090 lines), the `com/twouich/phone/` "
+        "smali package (7 files: shell, cards, chat, emotes, rewards), "
+        "`PlayerKeepAlive.smali` and `TapClick.smali`, the `patch/res/` and "
+        "`patch/res-tv/` resources (phone layouts), `PARITE-CHAT.md` and the "
+        "`test_phone_shell.py` / `check_phone_geometry.py` tests. The pipeline "
+        "keeps TV only: ad-block graft, reader channel capture (`twouichSetChannel`, onCreate + x3) which arms the VaFT anti-ad fallback, identity, neutralised telemetry, "
+        "foreground services, self-test, update, version, checks.",
+        "**Foreground services: only the two TV ones remain.** "
+        "`AutoUpdateService` (dataSync) and `NotificationService` (specialUse); "
+        "the `FOREGROUND_SERVICE_MEDIA_PLAYBACK` permission, `PlayerKeepAlive` "
+        "and `supportsPictureInPicture` are gone from the manifest.",
+        "**The app is now called TwouichTV.** Name under the icon (`app_name`), "
+        "manifest label, notification summary, accent list, About page, What's "
+        "new page (`TwouichTV v1.0.34 (2026.12.27)`), legal pages and privacy "
+        "policy; visuals re-emitted by `make_brand.py` with the `TWOUICHTV` "
+        "wordmark.",
+        "**What does not change.** The `com.s0und.s0undtv` package, the signing "
+        "certificate, the `Endymi0n74/Twouich` repository and the "
+        "`Twouich_v1.0.34.apk` file name: the update from v1.0.33 installs over "
+        "it, Twitch session kept. `update.json` stays on the published v1.0.33.",
+        "**Removal guard rails.** `controles.check_no_phone()` rejects any "
+        "return of the `com/twouich/phone` package, of "
+        "`PlayerKeepAlive`/`TapClick`, of the `twouich_phone*` markers in "
+        "`res/` and of PiP/keep-alive leftovers in the manifest; "
+        "`test_smali_branches.py` checks the removed modules and smali are "
+        "absent; `test_apk.py` checks the deliverable's dex, resources, layouts "
+        "and manifest.",
+        "**Tests**: build **107 checks OK** (31 brand assets + 1 red sweep); "
+        "`test_smali_branches.py` 32/32; `test_apk.py` 29 OK "
+        "(`ALLOW_UPDATE_JSON_LAG=1`); `test_brand.py` OK; `sync-readme.py "
+        "--check` OK; `run_tests.py --check` (23 entries); CI `--scope ci` "
+        "17/17; `check-secrets.py` 0 secret.",
+    ],
     "v1.0.33": [
         "**TV-to-phone chat parity, source in hand.** Full inventory of the "
         "decompiled upstream (settings in `res/xml/settings.xml` read by "

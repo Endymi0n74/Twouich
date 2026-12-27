@@ -172,25 +172,35 @@ fi
 # ── Clients logcat résiduels : un seul appendeur par fichier ────────────
 # Deux clients apposant le même fichier doubleraient les compteurs du
 # verdict. On arrête les résidus AVANT de démarrer (leçon du 18/09).
-logcat_clients() {
+# Filtre commun : ligne de commande contenant « logcat », hors sonde CIM
+# elle-même et hors lanceur du script (`*test-live*`) — mesuré le 27/12 sur
+# la Freebox : un appelant dont la ligne de commande contenait `logcat`
+# (fichier `logcat-*.txt` dans un `mv` ou une redirection) était tué ici
+# avant même le démarrage de la capture.
+PS_LOGCAT_FILTER="\$_.CommandLine -like '*logcat*' -and \$_.CommandLine -notlike '*Get-CimInstance*' -and \$_.CommandLine -notlike '*test-live*'"
+logcat_pids() {
     if command -v powershell >/dev/null 2>&1; then
-        # Exclure la sonde elle-même : sa ligne de commande contient « logcat ».
         powershell -NoProfile -Command \
-            "Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -like '*logcat*' -and \$_.CommandLine -notlike '*Get-CimInstance*' } | Select-Object -ExpandProperty ProcessId" \
-            2>/dev/null | grep -c .
+            "Get-CimInstance Win32_Process | Where-Object { $PS_LOGCAT_FILTER } | Select-Object -ExpandProperty ProcessId" \
+            2>/dev/null | tr -d '\r'
     else
-        pgrep -fc 'logcat' 2>/dev/null || echo 0
+        # Même exclusion du lanceur sur Unix : /proc/<pid>/cmdline le porte.
+        pgrep -f 'logcat' 2>/dev/null | while IFS= read -r pid; do
+            tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q 'test-live' ||
+                printf '%s\n' "$pid"
+        done
     fi
 }
+logcat_clients() { logcat_pids | grep -c . ; }
 stop_logcat_clients() {
     if command -v powershell >/dev/null 2>&1; then
-        # Sans l'exclusion, Stop-Process tue d'abord le process qui exécute la
-        # requête elle-même et meurt avant d'avoir tué les clients logcat.
+        # Sans l'exclusion CIM, Stop-Process tue d'abord le process qui exécute
+        # la requête elle-même et meurt avant d'avoir tué les clients logcat.
         powershell -NoProfile -Command \
-            "Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -like '*logcat*' -and \$_.CommandLine -notlike '*Get-CimInstance*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" \
+            "Get-CimInstance Win32_Process | Where-Object { $PS_LOGCAT_FILTER } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" \
             >/dev/null 2>&1 || true
     else
-        pkill -f 'logcat' >/dev/null 2>&1 || true
+        logcat_pids | while IFS= read -r pid; do kill "$pid" 2>/dev/null || true; done
     fi
 }
 

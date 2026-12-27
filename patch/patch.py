@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """
-patch.py — applique les modifications Twouich sur l'arbre apktool de S0undTV.
+patch.py — applique les modifications TwouichTV sur l'arbre apktool de S0undTV.
 
 Source de vérité : ce script + patch/smali/. Le détail des étapes vit dans
-patch/patchlib/ (greffon, identité, téléphone, contrôles). Il est idempotent (relancer ne
+patch/patchlib/ (greffon, identité, contrôles). Il est idempotent (relancer ne
 casse rien) et *échoue bruyamment* si un motif attendu a disparu, pour qu'un
 changement en amont (nouvelle beta) ne passe jamais inaperçu.
+
+Version TV seule : aucun greffon d'interface téléphone n'est posé ; les
+layouts, les dimens et les activités restent ceux de l'amont S0undTV.
 
 Usage : build.sh est l'appelant normal, et il passe les valeurs du livrable.
 Sans --version-code/--version-name/--apk-name, on reprend celles de l'arbre
@@ -30,9 +33,6 @@ from patchlib import controles
 from patchlib.common import fail
 from patchlib.greffon import *
 from patchlib.identite import *
-from patchlib.telephone import *
-from patchlib.mobile_ui import *
-from patchlib.telephone import _normalize_phone_on_resume
 
 
 def main() -> int:
@@ -78,31 +78,13 @@ def main() -> int:
              "du jour où on le compile)")
 
     install_graft(decoded, here)
+    install_channel_capture(decoded)
     brand = install_branding(decoded, here, args.version_name, args.release_date)
     neutralize_firebase(decoded)
     disable_remote_config_calls(decoded)
     disable_crashlytics_facade(decoded)
-    patch_smartphone_features(decoded)
     install_foreground_services(decoded)
     verify_foreground_service_inventory(decoded)
-    install_phone_assets(decoded, here)
-    patch_smartphone_ux(decoded, here)
-    patch_smartphone_headers(decoded)
-    patch_phone_login(decoded, here)
-    patch_smartphone_tap(decoded)
-    patch_phone_shell(decoded, here)
-    patch_phone_search(decoded, here)
-    patch_smartphone_navigation(decoded)
-    patch_phone_cards(decoded, here)
-    patch_phone_channel(decoded, here)
-    # Le PiP AVANT les surfaces : sa vue doit exister pour recevoir le fond
-    # circulaire (l'ordre inverse laissait un carré sur un arbre neuf).
-    patch_smartphone_pip(decoded)
-    patch_phone_surfaces(decoded)
-    # Après le PiP : la pastille s'ancre sur son bouton dans le layout.
-    remove_phone_points(decoded)
-    patch_phone_round_player_cards(decoded, here)
-    patch_smartphone_chat_toggle(decoded)
     install_selftest(decoded)
     repoint_updater(decoded, args.apk_name)
     # Identité de l'arbre AVANT le bump : un arbre reparti d'une release
@@ -121,7 +103,7 @@ def main() -> int:
     patch_app_info(decoded, args.version_code, args.version_name, args.release_date,
                    (previous_name, previous_code))
 
-    checks = controles.verify(decoded, here, brand, args)
+    controles.verify(decoded, here, brand, args)
     print("\n✅ patch.py terminé")
     return 0
 

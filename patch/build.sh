@@ -83,9 +83,9 @@ if [ "$SKIP_SIGNING" != "1" ] && [ -z "$KEY_PASS" ]; then
     exit 1
 fi
 
-VERSION_CODE=180
-VERSION_NAME="v1.0.33"
-APK_NAME="Twouich_v1.0.33.apk"
+VERSION_CODE=181
+VERSION_NAME="v1.0.34"
+APK_NAME="Twouich_v1.0.34.apk"
 # Date AFFICHÉE dans la page « Nouveautés » embarquée — constante figée par
 # version, jamais la date du jour : sinon chaque rebuild change les octets du
 # livrable (build reproductible). À faire évoluer au prochain bump de version.

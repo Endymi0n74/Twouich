@@ -37,8 +37,6 @@ ci,behaviour    python patch/tests/test_check_secrets.py
 ci,behaviour    python patch/check-secrets.py
 ci,behaviour    python patch/sync-readme.py --check
 ci,behaviour    python patch/tests/test_sync_readme.py
-ci,behaviour    python patch/tests/check_phone_geometry.py
-ci,behaviour    python patch/tests/test_phone_shell.py
 
 local           python patch/tests/test_brand.py
 dist            bash patch/check-dist.sh --check

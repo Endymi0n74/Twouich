@@ -50,16 +50,3 @@ def find_factory(decoded: pathlib.Path) -> pathlib.Path:
         if c.is_file():
             return c
     fail("factory ExoPlayer introuvable (z3/u$b.smali) — socle upstream changé ?")
-
-def find_base_grid(decoded: pathlib.Path) -> pathlib.Path:
-    """Retrouve le fichier smali de BaseGridView (nom obfusqué, numéroté par apktool).
-
-    Le nom de fichier dépend des collisions de casse (e.smali / e.1.smali) : on
-    identifie donc le fichier par sa déclaration de classe, jamais par son nom.
-    """
-    directory = decoded / "smali/androidx/leanback/widget"
-    for candidate in sorted(directory.glob("*.smali")):
-        if BASE_GRID_CLASS in candidate.read_text(encoding="utf-8")[:200]:
-            return candidate
-    fail(f"BaseGridView ({BASE_GRID_CLASS}) absent de {directory} — cible changée")
-    raise AssertionError("inatteignable")

@@ -31,9 +31,27 @@ def install_early_channel_capture(text: str) -> str:
         text = text[:at] + "\n" + CHANNEL_CAPTURE_CALL_INSN + text[at:]
     return text
 
+def install_channel_capture(decoded: pathlib.Path) -> None:
+    """Pose la capture de chaine (twouichSetChannel) dans le lecteur TV.
+
+    Le secours anti-pub VaFT (VaftFallback, AdBlockDataSource) lit la chaine
+    courante par ce point d'ecriture unique : onCreate (deeplink) et x3
+    (zapping). Sans lui, le secours ne s'arme jamais sur TV. Idempotent.
+    """
+    print("[1c/5] Capture de chaîne du lecteur (secours anti-pub VaFT)")
+    player = decoded / "smali/com/s0und/s0undtv/activities/PlayerActivity.smali"
+    final = player.read_text(encoding="utf-8").replace("\r\n", "\n")
+    original = final
+    final = install_early_channel_capture(final)
+    if final != original:
+        player.write_text(final, encoding="utf-8", newline="\n")
+        log("capture posée : PlayerActivity.onCreate + x3 → twouichSetChannel")
+    else:
+        log("déjà appliqué : capture de chaîne dans le lecteur")
+
 def install_foreground_services(decoded: pathlib.Path) -> None:
     """Déclare les services foreground selon l'usage réellement exécuté."""
-    print("[1j/5] Services foreground (mediaPlayback, dataSync, specialUse)")
+    print("[1j/5] Services foreground (dataSync, specialUse)")
     manifest = decoded / "AndroidManifest.xml"
     text = manifest.read_text(encoding="utf-8")
     original = text
@@ -44,8 +62,7 @@ def install_foreground_services(decoded: pathlib.Path) -> None:
                 fail("aucune ligne uses-permission dans AndroidManifest.xml")
             text = text.replace(anchor,
                 f'    <uses-permission android:name="{permission}"/>' + chr(10) + anchor, 1)
-    specs = ((PLAYBACK_SERVICE, "mediaPlayback", None),
-             (UPDATE_SERVICE, "dataSync", None),
+    specs = ((UPDATE_SERVICE, "dataSync", None),
              (NOTIFICATION_SERVICE, "specialUse", SPECIAL_USE_SUBTYPE))
     # L'élément <service> est remplacé EN ENTIER (balise ouvrante, enfants et
     # </service> compris) : ne matcher que la balise ouvrante laissait les
@@ -70,9 +87,8 @@ def install_foreground_services(decoded: pathlib.Path) -> None:
             old = matches[0].group(0)
             start, end = matches[0].span()
         else:
-            # Création : PlayerKeepAlive est une classe Twouich, absente du
-            # manifeste d'amont. Comme install_playback_service avant lui, la
-            # déclaration est posée juste avant </application>.
+            # Création : le service serait absent du manifeste d'amont. La
+            # déclaration est alors posée juste avant </application>.
             old = ""
             close = "</application>"
             if close not in text:
@@ -116,8 +132,7 @@ def install_foreground_services(decoded: pathlib.Path) -> None:
     for permission in FGS_PERMISSIONS:
         if f'android:name="{permission}"' not in result:
             fail(f"permission foreground absente : {permission}")
-    for name, fgs_type in ((PLAYBACK_SERVICE, "mediaPlayback"),
-                           (UPDATE_SERVICE, "dataSync"),
+    for name, fgs_type in ((UPDATE_SERVICE, "dataSync"),
                            (NOTIFICATION_SERVICE, "specialUse")):
         if not re.search(r'<service\b(?=[^>]*android:name="' + re.escape(name)
                          + r'")(?=[^>]*android:foregroundServiceType="' + fgs_type
@@ -140,12 +155,10 @@ def verify_foreground_service_inventory(decoded: pathlib.Path) -> None:
     expected = {
         "smali_classes2/com/s0und/s0undtv/service/AutoUpdateService.smali",
         "smali_classes2/com/s0und/s0undtv/notification/NotificationService.smali",
-        "smali_classes2/com/twouich/adblock/PlayerKeepAlive.smali",
         # Le composant WorkManager compte aussi ses deux ponts synthétiques
         # ($a/$b), qui appellent la variante 3 arguments de startForeground
         # pour le compte du même service. Chemins vérifiés dans l'arbre neuf
-        # (04/10) : PlayerKeepAlive vit dans smali_classes2, WorkManager dans
-        # smali.
+        # (04/10) : WorkManager vit dans smali.
         "smali/androidx/work/impl/foreground/SystemForegroundService.smali",
         "smali/androidx/work/impl/foreground/SystemForegroundService$a.smali",
         "smali/androidx/work/impl/foreground/SystemForegroundService$b.smali",

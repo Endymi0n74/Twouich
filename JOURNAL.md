@@ -20,7 +20,84 @@ v1.0.32 locale, docs et `EVOLUTIONS.md`) · 26/12 soir (sélecteur
 'd'émoticônes du chat téléphone, v1.0.32 locale) · 27/12 (émotes natives
 Twitch, panneau Récompenses, pause du chat, v1.0.32 locale) · 27/12
 (parité chat TV → téléphone, rotation du panneau d'émoticônes, peau du
-chat ; v1.0.33 publiée le 27/12).
+chat ; v1.0.33 publiée le 27/12) · 27/12 (retrait complet de la version
+téléphone, renommage en TwouichTV ; v1.0.34 locale).
+
+## 27 décembre 2026 — retrait de la version téléphone, renommage en TwouichTV (v1.0.34 locale)
+
+Version locale `v1.0.34` (`versionCode 181`, non publiée, non commitée ;
+`update.json` reste sur la v1.0.33 publiée). Aucun commit, tag ni release.
+
+- **Demande.** « Retirer la version téléphone entièrement et renommer
+  l'application en TwouichTV ». Tout est resté sur disque.
+- **Retiré.** `patch/patchlib/telephone.py` (2 557 l.) et `mobile_ui.py`
+  (1 090 l.) ; `patch/smali/com/twouich/phone/` (7 fichiers : ChannelSkin,
+  EmotePicker, ChannelRewards, ChatPauseClick…) ; `PlayerKeepAlive.smali` et
+  `TapClick.smali` ; `patch/res/` et `patch/res-tv/` (layouts téléphone) ;
+  `PARITE-CHAT.md` ; `test_phone_shell.py` et `check_phone_geometry.py`.
+- **Pipeline TV seul.** `patch.py` (112 l.) n'enchaîne plus que : greffon
+  anti-pub, identité, télémétrie neutralisée, services de premier plan
+  (`AutoUpdateService` dataSync, `NotificationService` specialUse ; la
+  permission `FOREGROUND_SERVICE_MEDIA_PLAYBACK` disparaît), self-test,
+  updater, version, `controles.verify()`, plus `install_channel_capture`
+  (nouvelle étape TV, voir plus bas). `stamp_greffes` supprimé ;
+  `build.sh` et `clean-work.sh` gardent le nettoyage hérité de
+  `work/decoded.twouich-greffes`.
+- **Capture de chaîne restaurée (piège du retrait).** En v1.0.33,
+  `install_early_channel_capture()` (greffon.py) n'était appelée que par
+  `patch_smartphone_ux()` (telephone.py), alors qu'elle sert sur TV :
+  `twouichSetChannel` (onCreate + x3) arme le secours anti-pub VaFT.
+  `test_vaft.py` l'a signalé (19/20 après le premier retrait) ; étape
+  `install_channel_capture()` ajoutée à greffon.py et appelée par
+  patch.py, contrôle ajouté dans `_needle_targets` (106 → 107 contrôles).
+  `test_vaft` 20/20. Les autres greffes de `patch_smartphone_ux` étaient
+  téléphone seul (gardes TV ou méthode dédiée), vérifié une par une.
+- **Modules réécrits.** `constants.py` 1 601 → 307 lignes ; `controles.py`
+  863 → 233 lignes (`check_no_phone` refuse paquet `com/twouich/phone*`,
+  `PlayerKeepAlive`/`TapClick`, marqueurs `twouich_phone|twouich_emote|`
+  `twouich_ic_|twouich_chat_` dans `res/` et reliquats PiP/veille dans le
+  manifeste) ; `greffon.py` 453 → 466 ; `identite.py` 454 ; `common.py` 52.
+- **Renommage TwouichTV.** `app_name`, libellé du manifeste, résumé de la
+  notification, `<item>TwouichTV</item>` des accents, `APP_INFO_BRANCH`
+  « TwouichTV master (fork de S0undTV) », pages À propos, Nouveautés
+  (`TwouichTV v1.0.34 (2026.12.27)`), légales et confidentialité
+  (URL du dépôt `Endymi0n74/Twouich` conservée après correction d'un
+  remplacement trop large) ; `make_brand.py` (`WORDMARK = "TWOUICHTV"`),
+  assets réémis ; README/docs. Inchangés : paquet `com.s0und.s0undtv`, clé,
+  dépôt, nom d'APK `Twouich_v1.0.34.apk`.
+- **Livrable.** `dist/Twouich_v1.0.34.apk`, 11 235 074 o, SHA-256
+  `37327b3acad5b0a5796677348eaa94a89a24f683fa021f10630331a33dcd4ff4`.
+  Build : **107 contrôles OK** (31 assets de marque + 1 balayage du rouge),
+  signature v1+v2+v3 et certificat vérifiés.
+- **Tests adaptés.** `test_smali_branches.py` (591 l.) garde les contrôles
+  TV, perd les sections téléphone et gagne « téléphone retiré » (paquet smali,
+  smali, modules, imports) : 32/32. `test_apk.py` réécrit TV seul (29 ✅) :
+  identité TwouichTV, layout lecteur comparé à l'amont + mutation d'octets,
+  absence de ressource / layout / classe dex / entrée manifeste téléphone,
+  FGS dataSync+specialUse, pages, Firebase, signature, version ; contrôle
+  négatif sur l'APK amont : 21 échecs attendus. `tests.txt` : 23 entrées,
+  20 fichiers, 17 scripts. `sync-readme.py` : `WHATS_NEW_EN["v1.0.34"]`
+  (6 puces) ; `test_sync_readme` 29 OK. Docs : CHANGELOG, README FR/EN
+  (titres TwouichTV), `AGENTS.md` § 4, `EVOLUTIONS.md` (réécrit TV seul),
+  `memory.md`.
+- **Passe d'audit.** Un auditeur frais a relu la passe : retrait de
+  `find_base_grid()` (common.py, référençait `BASE_GRID_CLASS` supprimé),
+  de la branche Firebase morte de `check_needles`, de la variable `checks`
+  inutilisée, libellé « Identité TwouichTV » ; docs recalées (chiffres,
+  politique `dist/` d'AGENTS.md § 2.3). Rebuild sur arbre neuf après ces
+  retraits : même SHA `37327b3a…`, 107 contrôles OK.
+- **Vérification sur Freebox POP (27/12, 19:14–19:45).** v1.0.34 installée
+  par-dessus la v1.0.31 (données et session Twitch conservées), octets
+  installés = livrable (SHA `37327b3a…`), self-test 31/31 en sonde puis au
+  lancement, interface TV et pages À propos / Nouveautés / confidentialité
+  au nom TwouichTV. Deux captures de 5 min (Niniste, JLTomy) : 297 playlists
+  nettoyées, 0 erreur, 0 marqueur inconnu, aucune pub servie (pas de retrait
+  réel observé). Piège corrigé au passage : `test-live.sh` tuait son propre
+  lanceur quand sa ligne de commande contenait `logcat`. Détail :
+  `DEVICE-JOURNAL.md` § 8.32.
+- **Non fait.** Aucune coupure publicitaire réelle observée sur la Freebox ;
+  pas de test sur émulateur pour la v1.0.34 ; mise à jour automatique non
+  rejouée (v1.0.34 non publiée).
 
 ## v1.0.33 — 27 décembre 2026 : parité chat TV → téléphone, peau du chat
 

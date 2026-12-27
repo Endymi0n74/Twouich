@@ -98,6 +98,9 @@ VARIANTS = {
 SHIPPING = "C"  # piste livrée dans l'APK (générer les assets avec `emit`)
 TAGLINE = "an Android TV client for Twitch"
 
+# Nom affiché dans tous les visuels (application renommée TwouichTV le 27/12/2026).
+WORDMARK = "TWOUICHTV"
+
 
 def rel(path: pathlib.Path) -> str:
     """Chemin lisible, relatif au dépôt quand c'est possible."""
@@ -198,7 +201,7 @@ def compose_wordmark(variant: str, img: Image.Image, width: int, height: int,
     draw = ImageDraw.Draw(img)
     base = hex_rgb(cfg["bg"][0])
 
-    word_size = fit_size("TWOUICH", WORD_FONT, target_width=width * 0.60)
+    word_size = fit_size(WORDMARK, WORD_FONT, target_width=width * 0.60)
     word = load(WORD_FONT, word_size)
     # tagline : l'original occupait ~6 % de la hauteur, on reste un cran en
     # dessous pour que le nom domine, mais lisible de loin (TV 1080p).
@@ -230,7 +233,7 @@ def compose_wordmark(variant: str, img: Image.Image, width: int, height: int,
         word_base = height * 0.575
         tag_base = height * 0.795
 
-    puffy_text(draw, "TWOUICH", word, width / 2, word_base, cfg["word"],
+    puffy_text(draw, WORDMARK, word, width / 2, word_base, cfg["word"],
                depth=max(10, int(height * .018)), tracking=word_size * 0.02)
     if tagline:
         fill = blend(hex_rgb(cfg["tag"]), base, cfg["tag_alpha"]) if blend_tag else cfg["tag"]
@@ -289,9 +292,9 @@ def render_banner(variant: str, width: int = 320, height: int = 180) -> Image.Im
     cfg = VARIANTS[variant]
     img = background(width, height, *cfg["bg"])
     draw = ImageDraw.Draw(img)
-    word_size = fit_size("TWOUICH", WORD_FONT, target_width=width * 0.74)
+    word_size = fit_size(WORDMARK, WORD_FONT, target_width=width * 0.74)
     word = load(WORD_FONT, word_size)
-    tracked(draw, "TWOUICH", word, word_size * 0.02, width / 2, height * 0.635, cfg["word"])
+    tracked(draw, WORDMARK, word, word_size * 0.02, width / 2, height * 0.635, cfg["word"])
     return img
 
 
@@ -327,9 +330,9 @@ def render_header_logo(variant: str, size: int = 256) -> Image.Image:
     bar = background(size, bottom - top, *cfg["bg"])
     img.paste(bar, (0, top))
     draw = ImageDraw.Draw(img)
-    word_size = fit_size("TWOUICH", WORD_FONT, target_width=size * 0.84)
+    word_size = fit_size(WORDMARK, WORD_FONT, target_width=size * 0.84)
     word = load(WORD_FONT, word_size)
-    tracked(draw, "TWOUICH", word, word_size * 0.02, size / 2,
+    tracked(draw, WORDMARK, word, word_size * 0.02, size / 2,
             (top + bottom) / 2 + word_size * 0.35, cfg["word"])
     return img
 
@@ -340,9 +343,9 @@ def render_plate(variant: str, size: int) -> Image.Image:
     cfg = VARIANTS[variant]
     img = background(size, size, *cfg["bg"])
     draw = ImageDraw.Draw(img)
-    word_size = fit_size("TWOUICH", WORD_FONT, target_width=size * 0.80)
+    word_size = fit_size(WORDMARK, WORD_FONT, target_width=size * 0.80)
     word = load(WORD_FONT, word_size)
-    tracked(draw, "TWOUICH", word, word_size * 0.02, size / 2, size * 0.5 + word_size * 0.35,
+    tracked(draw, WORDMARK, word, word_size * 0.02, size / 2, size * 0.5 + word_size * 0.35,
             cfg["word"])
     return img
 
@@ -527,7 +530,7 @@ def preview(out_path: pathlib.Path) -> None:
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Twouich — pistes d'identité visuelle</title>
+<title>TwouichTV — pistes d'identité visuelle</title>
 <style>
   :root {{ color-scheme: dark; }}
   * {{ box-sizing: border-box; }}
@@ -561,7 +564,7 @@ def preview(out_path: pathlib.Path) -> None:
 </style>
 </head>
 <body>
-  <h1>Twouich — trois pistes pour l'identité visuelle</h1>
+  <h1>TwouichTV — trois pistes pour l'identité visuelle</h1>
   <p class="intro">Rendu par <code>patch/branding/make_brand.py</code> : ce que tu vois ici,
   c'est exactement ce qui partira dans l'APK (même composition, mêmes polices). L'écran de
   démarrage est affiché à l'échelle (1920×1080 réduit) ; la bannière est la vraie bannière
