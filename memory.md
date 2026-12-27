@@ -82,8 +82,8 @@ pas. Le dépôt GitHub et les releases s'appellent **TwouichTV** depuis le
   (`reglage-accent-twouich.jpg`, liste « Accent color » avec « TwouichTV »
   coché) en v1.0.35 ; parcours de mise à jour (`maj-dialogue.jpg`, v1.0.35
   code 182 ; `maj-installeur.jpg`, « TwouichTV ») capturé lors de la mise à
-  jour v1.0.34 → v1.0.35 par l'app. Les README n'affichent que le splash et
-  l'accueil.
+  jour v1.0.34 → v1.0.35 par l'app. Les README FR et EN affichent les cinq
+  captures, les trois dernières avec une légende courte.
 - Tags : `v1.0.35`, `v1.0.34`, `v1.0.33`, `v1.0.31`, `v1.0.30`, `v1.0.29`,
   `v1.0.28`, `v1.0.26`, `v1.0.25`. `v1.0.25` reste volontairement : miroir
   de l'APK amont du repli.

@@ -15,6 +15,18 @@ Application TV uniquement (Android TV et boîtiers TV) : la version téléphone 
 
 ![Accueil TwouichTV](images/accueil-twouich.jpg)
 
+![Réglage d'accent TwouichTV](images/reglage-accent-twouich.jpg)
+
+*Réglage d'accent : la liste des accents, « TwouichTV » coché par défaut.*
+
+![Dialogue de mise à jour TwouichTV](images/maj-dialogue.jpg)
+
+*Dialogue de mise à jour : la nouvelle version proposée par l'app.*
+
+![Installeur Android TwouichTV](images/maj-installeur.jpg)
+
+*Installeur Android : la confirmation de mise à jour au nom de TwouichTV.*
+
 ## Fonctionnalités
 
 - **SSAI local** : retrait `stitched-ad` / `Amazon` / `CUE-OUT` avant lecture ExoPlayer (`PlaylistSanitizer`, `AdBlockDataSource`)

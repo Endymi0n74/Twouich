@@ -23,7 +23,27 @@ Twitch, panneau Récompenses, pause du chat, v1.0.32 locale) · 27/12
 chat ; v1.0.33 publiée le 27/12) · 27/12 (retrait complet de la version
 téléphone, renommage en TwouichTV ; v1.0.34 publiée le 27/12 ; dépôt et
 releases renommés en TwouichTV ; v1.0.35 embarque l'URL TwouichTV ; captures
-README refaites et mise à jour 181 → 182 par l'app sur la Freebox).
+README refaites et mise à jour 181 → 182 par l'app sur la Freebox ;
+captures ajoutées aux README).
+
+## 27 décembre 2026 — les trois captures refaites ajoutées aux README FR et EN
+
+Demande : « Ajoute les trois captures refaites (réglage d'accent, dialogue
+de mise à jour et installeur) aux README FR et EN pour qu'elles
+s'affichent, avec une légende courte pour chacune. »
+
+- **README.md et README.en.md.** Les trois captures sont ajoutées à la
+  galerie d'en-tête, après le splash et l'accueil, chacune suivie d'une
+  légende courte (FR : réglage d'accent avec « TwouichTV » coché par
+  défaut, dialogue de mise à jour avec la nouvelle version proposée,
+  installeur Android au nom de TwouichTV) et d'un texte alternatif
+  descriptif ; images en 1280×720 (`images/reglage-accent-twouich.jpg`,
+  `images/maj-dialogue.jpg`, `images/maj-installeur.jpg`).
+- **Docs.** `memory.md` et `EVOLUTIONS.md` n° 6 : les README affichent
+  les cinq captures. `sync-readme.py --check` vert (les images et légendes
+  ne sont pas des sections possédées), `test_sync_readme.py` vert,
+  `check-secrets.py` 0 secret. Travail d'abord laissé sur disque
+  (AGENTS.md § 2.1), puis commité et poussé sur demande.
 
 ## 27 décembre 2026 — captures README sur la Freebox POP, mise à jour 181 → 182 par l'app
 

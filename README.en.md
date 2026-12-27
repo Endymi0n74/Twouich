@@ -15,6 +15,18 @@ TV-only app (Android TV and TV boxes): the phone version was removed in v1.0.34.
 
 ![TwouichTV home](images/accueil-twouich.jpg)
 
+![TwouichTV accent color setting](images/reglage-accent-twouich.jpg)
+
+*Accent color setting: the accent list, with "TwouichTV" checked by default.*
+
+![TwouichTV update dialog](images/maj-dialogue.jpg)
+
+*Update dialog: the new version offered by the app.*
+
+![TwouichTV Android installer](images/maj-installeur.jpg)
+
+*Android installer: the update confirmation under the TwouichTV name.*
+
 ## Features
 
 - **Local SSAI**: removes `stitched-ad` / `Amazon` / `CUE-OUT` before ExoPlayer playback (`PlaylistSanitizer`, `AdBlockDataSource`)
