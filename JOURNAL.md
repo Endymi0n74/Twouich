@@ -22,7 +22,43 @@ Twitch, panneau Récompenses, pause du chat, v1.0.32 locale) · 27/12
 (parité chat TV → téléphone, rotation du panneau d'émoticônes, peau du
 chat ; v1.0.33 publiée le 27/12) · 27/12 (retrait complet de la version
 téléphone, renommage en TwouichTV ; v1.0.34 publiée le 27/12 ; dépôt et
-releases renommés en TwouichTV).
+releases renommés en TwouichTV ; v1.0.35 embarque l'URL TwouichTV).
+
+## 27 décembre 2026 — v1.0.35 : URL Endymi0n74/TwouichTV dans l'APK (versionCode 182)
+
+Demande : « Publie une v1.0.35 (versionCode 182) pour embarquer l'URL
+Endymi0n74/TwouichTV dans l'APK : build, tests, tag, release « TwouichTV
+v1.0.35 », update.json après la release, README et check-release.sh. »
+
+- **Version.** `patch/build.sh` : `VERSION_CODE=182`, `VERSION_NAME="v1.0.35"`,
+  `APK_NAME="Twouich_v1.0.35.apk"`, date affichée `2026.12.27` inchangée.
+  `CHANGELOG-twouich.md` : entrée v1.0.35 (URL du dépôt dans l'application,
+  outillage et docs au nom TwouichTV, garde-fou du dépôt) ; miroir
+  `WHATS_NEW_EN["v1.0.35"]` ; README régénérés.
+- **Livrable.** `dist/Twouich_v1.0.35.apk`, 11 235 074 o, SHA-256
+  `4570bcfaccfef51391811f932f4651aae519e5770aa14b094704c5846b908ccd`.
+  Build : **107 contrôles OK** (31 assets de marque + 1 balayage du rouge),
+  signature v1+v2+v3 et certificat vérifiés ; nouvelle URL dans les pages et
+  l'updater ; aucune trace de `Endymi0n74/Twouich/` dans l'arbre décodé.
+- **Garde-fou du dépôt.** `test_apk.py` gagne deux contrôles (31 au lieu de
+  29) : les quatre pages embarquées (À propos, Nouveautés, mentions légales,
+  confidentialité) citent `Endymi0n74/TwouichTV`, et le dex plus ces pages
+  portent `raw.githubusercontent.com/Endymi0n74/TwouichTV` et
+  `github.com/Endymi0n74/TwouichTV/releases/` sans l'ancienne URL. Contrôle
+  négatif sur l'APK amont : 25 lignes d'échec attendues.
+- **Vérification sur Freebox POP (27/12, 21:29–21:31).** Self-test sonde
+  31/31 sur le livrable ; installation par-dessus la v1.0.34 (`Success`,
+  `versionCode=182 versionName=v1.0.35`, `firstInstallTime` du 16/09
+  conservé → session Twitch conservée), `base.apk` de l'appareil identique
+  au livrable (SHA `4570bcfa…908ccd`), self-test au lancement 31/31 ; page
+  À propos et politique de confidentialité de l'APK installé au lien
+  `TwouichTV` ; aucune trace de l'ancienne URL. Fichier de sonde retiré de
+  `/data/local/tmp`, launcher Freebox au premier plan. Détail :
+  `DEVICE-JOURNAL.md` § 8.33.
+- **Tests.** `test_apk.py` 31 ✅ (`ALLOW_UPDATE_JSON_LAG=1`), `test_brand.py`
+  ✅, `sync-readme.py --check` ✅, `run_tests.py --check` (23 entrées) ✅,
+  `check-secrets.py` 0 secret.
+- **Publication.** À compléter.
 
 ## 27 décembre 2026 — dépôt et releases renommés en TwouichTV
 

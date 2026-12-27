@@ -679,6 +679,27 @@ def main() -> int:
                     holds(about_body, "twouich_legal.html")
                     and holds(about_body, "twouich_privacy.html"))
 
+        # 5c. Le dépôt GitHub embarqué : les pages et l'URL de mise à jour
+        #     citent Endymi0n74/TwouichTV ; l'ancienne URL Endymi0n74/Twouich
+        #     (v1.0.34 et avant) ne doit plus être embarquée.
+        repo_pages = {
+            "assets/S0undTV_about.html": "À propos",
+            "assets/S0undTV_changelog.html": "Nouveautés",
+            "assets/twouich_legal.html": "Mentions légales",
+            "assets/twouich_privacy.html": "Confidentialité",
+        }
+        missing_repo = [label for path, label in repo_pages.items()
+                        if path not in names
+                        or not holds(z.read(path), "Endymi0n74/TwouichTV")]
+        ok &= check("pages embarquées : dépôt Endymi0n74/TwouichTV",
+                    not missing_repo, ", ".join(missing_repo))
+        repo_blob = dex_blob + b"".join(
+            z.read(path) for path in repo_pages if path in names)
+        ok &= check("URL de mise à jour : dépôt Endymi0n74/TwouichTV, sans l'ancien",
+                    holds(repo_blob, "raw.githubusercontent.com/Endymi0n74/TwouichTV")
+                    and holds(repo_blob, "github.com/Endymi0n74/TwouichTV/releases/")
+                    and "Endymi0n74/Twouich/".encode() not in repo_blob)
+
         # 6. La télémétrie Firebase héritée doit être inerte : les bibliothèques
         #    peuvent rester dans le dex upstream, mais aucun composant de démarrage
         #    ni identifiant de projet ne doit être présent dans le livrable.

@@ -20,12 +20,12 @@ pas. Le dépôt GitHub et les releases s'appellent **TwouichTV** depuis le
   SHA-256 `578da49bcab05b1bf0448bbf638f88af71ad7188052cd65c3319093ee5b151b0`).
   Replis : `work/upstream/beta_144.apk`, puis l'asset `beta_144.apk` de la
   release v1.0.25. Même empreinte pour les trois.
-- Sortie : `dist/Twouich_v1.0.34.apk` — 11 235 074 o, SHA-256
-  `37327b3acad5b0a5796677348eaa94a89a24f683fa021f10630331a33dcd4ff4`,
-  signé v1+v2+v3, versionCode 181. `dist/*.apk` est ignoré par git sauf les
+- Sortie : `dist/Twouich_v1.0.35.apk` — 11 235 074 o, SHA-256
+  `4570bcfaccfef51391811f932f4651aae519e5770aa14b094704c5846b908ccd`,
+  signé v1+v2+v3, versionCode 182. `dist/*.apk` est ignoré par git sauf les
   trois APK suivis `v1.0.25`, `v1.0.28`, `v1.0.29` ; `v1.0.30`, `v1.0.31`,
-  `v1.0.33` et `v1.0.34` sont publiés, `v1.0.32` est un candidat local
-  non publié. `dist/Twouich_v1.0.31.apk` est l'asset publié
+  `v1.0.33` et `v1.0.34` sont publiés, `v1.0.32` et `v1.0.35` sont des
+  candidats locaux non publiés. `dist/Twouich_v1.0.31.apk` est l'asset publié
   (`d3fc3e9f…`), restauré le 26/12 après qu'un build intermédiaire local
   l'a écrasé.
 - Outils : `tools/apktool-3.0.3.jar`, `tools/uber-apk-signer.jar`
@@ -40,6 +40,18 @@ pas. Le dépôt GitHub et les releases s'appellent **TwouichTV** depuis le
 
 ## Version courante
 
+- `v1.0.35` — versionCode 182 — 27 décembre 2026 — **candidate locale, non
+  publiée** : l'application embarque l'URL `Endymi0n74/TwouichTV` (`REPO`,
+  pages, pages légales, CHANGELOG) ; garde-fou `test_apk.py` (31 contrôles)
+  contre l'ancienne URL ; outillage et docs au nom TwouichTV. Moteur TV
+  inchangé.
+- `dist/Twouich_v1.0.35.apk` : 11 235 074 o, SHA-256 `4570bcfa…908ccd`.
+  Build : **107 contrôles OK** (31 assets de marque + 1 balayage du rouge).
+- Vérifiée sur Freebox Pop le 27/12 : installée par-dessus la v1.0.34
+  (données et session conservées, `firstInstallTime` inchangé), octets
+  installés = livrable, self-test 31/31 (sonde puis lancement), page À propos
+  et confidentialité au lien `TwouichTV`, aucune trace de l'ancienne URL —
+  `DEVICE-JOURNAL.md` § 8.33.
 - `v1.0.34` — versionCode 181 — 27 décembre 2026 — **publiée** : retrait
   complet de la version téléphone et renommage de l'application en
   TwouichTV (nom sous l'icône, manifeste, pages, visuels au mot-symbole
@@ -50,13 +62,10 @@ pas. Le dépôt GitHub et les releases s'appellent **TwouichTV** depuis le
   (v1.0.25 à v1.0.34) sont titrées « TwouichTV vX.Y.Z » ; assets, tags et
   `publishedAt` inchangés. Workflow, scripts, tests, README, pages
   embarquées et constante `REPO` citent `Endymi0n74/TwouichTV`.
-- Conséquence du renommage : les sources embarquent désormais
-  `Endymi0n74/TwouichTV` (`REPO`, pages, légales, CHANGELOG) et ne
-  reconstruisent plus l'APK v1.0.34 publié à l'octet près.
-  `dist/Twouich_v1.0.34.apk` reste l'asset publié (`37327b3a…`) ; l'APK
-  installé garde l'ancienne URL, redirigée. Le prochain build (v1.0.35)
-  embarquera la nouvelle URL ; ne pas reconstruire la v1.0.34 par-dessus
-  `dist/` (cela écraserait l'asset local).
+- Renommage et builds : `dist/Twouich_v1.0.34.apk` reste l'asset publié
+  (`37327b3a…`) avec l'ancienne URL embarquée (redirigée par GitHub) ; la
+  v1.0.35 (candidate, `4570bcfa…`) embarque `Endymi0n74/TwouichTV`. Ne pas
+  reconstruire la v1.0.34 par-dessus `dist/` (cela écraserait l'asset local).
 - `dist/Twouich_v1.0.34.apk` : 11 235 074 o, SHA-256 `37327b3a…dc4ff4`.
   Build : **107 contrôles OK** (31 assets de marque + 1 balayage du rouge).
 - Release publiée la plus récente : `v1.0.34` (versionCode 181, 27 décembre
@@ -73,8 +82,11 @@ pas. Le dépôt GitHub et les releases s'appellent **TwouichTV** depuis le
 - Tags : `v1.0.34`, `v1.0.33`, `v1.0.31`, `v1.0.30`, `v1.0.29`, `v1.0.28`,
   `v1.0.26`, `v1.0.25`. `v1.0.25` reste volontairement : miroir de l'APK
   amont du repli.
-- Appareils : la v1.0.34 est vérifiée sur la Freebox Player POP (Android 10)
-  le 27/12 : installée par-dessus la v1.0.31 (données et session Twitch
+- Appareils : la v1.0.35 est vérifiée sur la Freebox Player POP (Android 10)
+  le 27/12 (installée par-dessus la v1.0.34, self-test 31/31, octets
+  installés = livrable, URL `TwouichTV` dans l'APK installé) —
+  `DEVICE-JOURNAL.md` § 8.33. La v1.0.34 reste la référence de la campagne
+  complète : installée par-dessus la v1.0.31 (données et session Twitch
   conservées), octets installés = livrable (SHA `37327b3a…`), self-test 31/31
   (sonde puis lancement), interface TV et pages TwouichTV, deux captures de
   5 min (147 + 150 playlists, 0 erreur, 0 marqueur inconnu, aucune pub
@@ -134,7 +146,8 @@ pas ce tableau.
   script absent et un test nommé directement dans un workflow. Lecteurs :
   CI, radar, `test_script_paths` (portée `behaviour`) et `AGENTS.md`.
 - **Portées** : `--scope ci` 17/17 ; `--scope local` 2/2 (`test_apk` sans
-  drapeau : `update.json` décrit v1.0.34) ; `--scope dist` 1/1 en CI
+  drapeau : `update.json` décrit v1.0.34 ; avec `ALLOW_UPDATE_JSON_LAG=1`
+  pour la candidate v1.0.35) ; `--scope dist` 1/1 en CI
   (`dist/` n'y contient que les APK suivis et le build : v1.0.25, v1.0.28,
   v1.0.29, v1.0.34, identiques à leurs assets). En local,
   `bash patch/check-dist.sh --check` compare aussi v1.0.30, v1.0.31 et
@@ -182,7 +195,7 @@ pas ce tableau.
 - Freebox Player POP (TV du foyer) : Android 10 (API 29), 1920×1080 à
   320 dpi, `192.168.1.24:5555` (débogage ADB à autoriser à la télécommande) ;
   D-pad seulement, panneau Réglages en rangée horizontale. Dernière passe :
-  v1.0.34 le 27/12 (détail : `DEVICE-JOURNAL.md` § 8.32).
+  v1.0.35 le 27/12 (détail : `DEVICE-JOURNAL.md` § 8.33).
 - Émulateur : BlueStacks `127.0.0.1:5555`, 720×1280, 240 dpi, 480 dp,
   Android 13, sans session Twitch.
 - Téléphone (Xiaomi 24095PCADG) : les mesures datées le concernant restent

@@ -2642,3 +2642,31 @@ ADB acceptée à la télécommande le jour même). État avant : `v1.0.31`
   l'icône du lanceur (l'accueil Freebox n'affiche pas les applis
   installées).
 
+### 8.33 v1.0.35 sur la Freebox POP : URL Endymi0n74/TwouichTV dans l'APK, installation en place (27/12/2026)
+
+Build `4570bcfa…` (`dist/Twouich_v1.0.35.apk`, 11 235 074 o, versionCode 182,
+107 contrôles OK, candidat local). Appareil : **Freebox Player POP**
+(`fbx8am`, Android 10 / API 29, `192.168.1.24:5555`). État avant : `v1.0.34`
+(versionCode 181), `firstInstallTime` du 2026-09-16 20:35:14.
+
+- **Self-test sans installation** (`test-selftest.sh --serial 192.168.1.24:5555`,
+  sonde `app_process` sur l'APK du livrable) : `SELFTEST 31/31 verifications,
+  flux filtre : 328 octets` (21:30:52, exit 0).
+- **Installation en place** (`adb install -r dist/Twouich_v1.0.35.apk`) :
+  `Success` ; `versionCode=182 versionName=v1.0.35`, `lastUpdateTime=2026-12-27
+  21:31:07`, `firstInstallTime=2026-09-16 20:35:14` inchangé → données et
+  session Twitch conservées. `base.apk` tiré de l'appareil : SHA-256
+  `4570bcfaccfef51391811f932f4651aae519e5770aa14b094704c5846b908ccd` =
+  livrable local (11 235 074 o).
+- **Self-test au lancement** (`test-selftest.sh --in-app`) :
+  `SELFTEST 31/31 verifications, flux filtre : 328 octets` (21:31:24).
+- **URL du dépôt dans l'APK installé** : page À propos →
+  `https://github.com/Endymi0n74/TwouichTV` ; politique de confidentialité →
+  `github.com/Endymi0n74/TwouichTV` ; aucune trace de `Endymi0n74/Twouich/`
+  dans l'arbre décodé ni dans le dex (contrôlés par `test_apk.py`, 31 ✅).
+- **État final** : launcher Freebox au premier plan (HOME), fichier de sonde
+  `twouich-selftest.apk` retiré de `/data/local/tmp`. **Non observé** :
+  pages À propos / confidentialité à l'écran (contenu vérifié dans l'APK
+  installé), dialogue de mise à jour 181 → 182 (release pas encore publiée
+  à la mesure).
+

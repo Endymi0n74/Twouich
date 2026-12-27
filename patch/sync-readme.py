@@ -106,6 +106,33 @@ EN_SECTION_RE = re.compile(r"^## What's new in (v[0-9][\w.]*)")
 # anglais resté sans traduction — c'est le trou qui a laissé README.en.md
 # glisser jusqu'en v1.0.20 pendant que le français avançait.
 WHATS_NEW_EN: dict[str, list[str]] = {
+    "v1.0.35": [
+        "**The app now points to the new repository.** The `REPO` constant "
+        "becomes `Endymi0n74/TwouichTV`: update URLs (`UpdateHelper`, "
+        "`AutoUpdateService`), About page, What's new page, legal notice and "
+        "privacy policy. The v1.0.34 APK still embedded the old "
+        "`Endymi0n74/Twouich` URL, redirected by GitHub; it is no longer "
+        "embedded.",
+        "**Releases and tooling use the TwouichTV name.** The workflow titles "
+        "releases `TwouichTV <VersionName>` and checks the served bytes on the "
+        "new repository; `check-release.sh` checks the release title "
+        "(`TwouichTV vX.Y.Z`); `BASELINE_URL`, `check-release.sh`, "
+        "`check-dist.sh`, `sync-readme.py`, the `test_check_dist.sh` fixture "
+        "and the build message cite `Endymi0n74/TwouichTV`.",
+        "**Documentation.** README (credits, badges, links), `AGENTS.md` "
+        "section 8 (release title), `memory.md`, `JOURNAL.md`.",
+        "**Repository guard.** `test_apk.py` checks that the embedded pages "
+        "(About, What's new, legal notice, privacy policy) and the update URL "
+        "cite `Endymi0n74/TwouichTV`, and that no `Endymi0n74/Twouich/` trace "
+        "remains in the APK (31 checks instead of 29).",
+        "**What does not change.** The `com.s0und.s0undtv` package, the signing "
+        "certificate, the `Twouich_v1.0.35.apk` file name and the TV engine: "
+        "the update from v1.0.34 installs over it, Twitch session kept.",
+        "**Tests**: build **107 checks OK** (31 brand assets + 1 red sweep); "
+        "`test_apk.py` 31 OK (`ALLOW_UPDATE_JSON_LAG=1`); `test_brand.py` OK; "
+        "`sync-readme.py --check` OK; `run_tests.py --check` (23 entries); CI "
+        "`--scope ci` 17/17; `check-secrets.py` 0 secret.",
+    ],
     "v1.0.34": [
         "**The phone version is removed.** Deleted: `patch/patchlib/telephone.py` "
         "(2,557 lines) and `mobile_ui.py` (1,090 lines), the `com/twouich/phone/` "
