@@ -421,7 +421,7 @@ def force_stable_channel(decoded: pathlib.Path) -> None:
     log("corrigé : le flag beta gravé est désactivé (canal stable par défaut)")
 
 def repoint_updater(decoded: pathlib.Path, apk_name: str) -> None:
-    print("[3/5] Mise à jour automatique → dépôt Twouich")
+    print("[3/5] Mise à jour automatique → dépôt TwouichTV")
     for rel in URL_FILES:
         path = decoded / rel
         if not path.is_file():

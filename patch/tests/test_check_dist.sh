@@ -55,8 +55,8 @@ printf 'contenu local de test\n' > "$APK"
 : > "$LOG"
 
 # Origine fixe : l'URL attendue ne dépend pas du remote du vrai dépôt.
-EXPECTED_URL="https://github.com/Endymi0n74/Twouich/releases/download/v9.9.9/Twouich_v9.9.9.apk"
-git init -q "$REPO" && git -C "$REPO" remote add origin https://github.com/Endymi0n74/Twouich.git || {
+EXPECTED_URL="https://github.com/Endymi0n74/TwouichTV/releases/download/v9.9.9/Twouich_v9.9.9.apk"
+git init -q "$REPO" && git -C "$REPO" remote add origin https://github.com/Endymi0n74/TwouichTV.git || {
     echo "❌ impossible d'initialiser le faux dépôt git" >&2
     exit 1
 }

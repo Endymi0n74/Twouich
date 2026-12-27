@@ -75,7 +75,7 @@ README_PATH = ROOT / "README.md"
 README_EN_PATH = ROOT / "README.en.md"
 CHANGELOG_PATH = ROOT / "CHANGELOG-twouich.md"
 UPDATE_JSON_PATH = ROOT / "update.json"
-REPO = "Endymi0n74/Twouich"
+REPO = "Endymi0n74/TwouichTV"
 
 # Version publiée (présente dans update.json) : lien vers l'asset de la release.
 FR_LINK_SENTENCE = (
@@ -125,7 +125,7 @@ WHATS_NEW_EN: dict[str, list[str]] = {
         "policy; visuals re-emitted by `make_brand.py` with the `TWOUICHTV` "
         "wordmark.",
         "**What does not change.** The `com.s0und.s0undtv` package, the signing "
-        "certificate, the `Endymi0n74/Twouich` repository and the "
+        "certificate, the `Endymi0n74/TwouichTV` repository and the "
         "`Twouich_v1.0.34.apk` file name: the update from v1.0.33 installs over "
         "it, Twitch session kept.",
         "**Removal guard rails.** `controles.check_no_phone()` rejects any "

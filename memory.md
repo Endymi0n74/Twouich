@@ -9,8 +9,9 @@ travail : `AGENTS.md`.
 Depuis la v1.0.34 (27/12/2026), l'application s'appelle **TwouichTV** et
 n'est plus que la version TV : la couche téléphone (modules `telephone.py`,
 `mobile_ui.py`, paquet smali `com/twouich/phone/`, layouts téléphone) est
-retirée. Le paquet `com.s0und.s0undtv`, la clé de signature et le dépôt
-`Endymi0n74/Twouich` ne changent pas.
+retirée. Le paquet `com.s0und.s0undtv` et la clé de signature ne changent
+pas. Le dépôt GitHub et les releases s'appellent **TwouichTV** depuis le
+27/12/2026 (voir Version courante).
 
 ## Build
 
@@ -43,10 +44,23 @@ retirée. Le paquet `com.s0und.s0undtv`, la clé de signature et le dépôt
   complet de la version téléphone et renommage de l'application en
   TwouichTV (nom sous l'icône, manifeste, pages, visuels au mot-symbole
   `TWOUICHTV`). Moteur TV inchangé.
+- Dépôt GitHub : `Endymi0n74/TwouichTV` depuis le 27/12/2026
+  (ex-`Endymi0n74/Twouich` ; redirections GitHub vérifiées : `update.json`
+  brut en 200, ancien téléchargement d'asset en 301). Les 7 releases
+  (v1.0.25 à v1.0.34) sont titrées « TwouichTV vX.Y.Z » ; assets, tags et
+  `publishedAt` inchangés. Workflow, scripts, tests, README, pages
+  embarquées et constante `REPO` citent `Endymi0n74/TwouichTV`.
+- Conséquence du renommage : les sources embarquent désormais
+  `Endymi0n74/TwouichTV` (`REPO`, pages, légales, CHANGELOG) et ne
+  reconstruisent plus l'APK v1.0.34 publié à l'octet près.
+  `dist/Twouich_v1.0.34.apk` reste l'asset publié (`37327b3a…`) ; l'APK
+  installé garde l'ancienne URL, redirigée. Le prochain build (v1.0.35)
+  embarquera la nouvelle URL ; ne pas reconstruire la v1.0.34 par-dessus
+  `dist/` (cela écraserait l'asset local).
 - `dist/Twouich_v1.0.34.apk` : 11 235 074 o, SHA-256 `37327b3a…dc4ff4`.
   Build : **107 contrôles OK** (31 assets de marque + 1 balayage du rouge).
 - Release publiée la plus récente : `v1.0.34` (versionCode 181, 27 décembre
-  2026) — https://github.com/Endymi0n74/Twouich/releases/tag/v1.0.34 ;
+  2026) — https://github.com/Endymi0n74/TwouichTV/releases/tag/v1.0.34 ;
   `update.json` la décrit (versionCode 181, `ReleaseDate`
   2026-12-27T19:11:31Z, `hasChangeLog: true`) ; l'asset servi et le livrable
   local sont identiques (SHA-256 `37327b3a…`, 11 235 074 o), avec
@@ -120,10 +134,12 @@ pas ce tableau.
   script absent et un test nommé directement dans un workflow. Lecteurs :
   CI, radar, `test_script_paths` (portée `behaviour`) et `AGENTS.md`.
 - **Portées** : `--scope ci` 17/17 ; `--scope local` 2/2 (`test_apk` sans
-  drapeau : `update.json` décrit v1.0.34) ; `--scope dist` 1/1 (v1.0.34
-  publiée et identique à son asset ; v1.0.32 n'a pas d'asset et reste hors
-  de `--check`, voir Politiques) ; `--scope release` 1/1 ; `--scope radar`
-  1/1.
+  drapeau : `update.json` décrit v1.0.34) ; `--scope dist` 1/1 en CI
+  (`dist/` n'y contient que les APK suivis et le build : v1.0.25, v1.0.28,
+  v1.0.29, v1.0.34, identiques à leurs assets). En local,
+  `bash patch/check-dist.sh --check` compare aussi v1.0.30, v1.0.31 et
+  v1.0.33 (conformes) et échoue sur v1.0.32, jamais publiée (404 attendu) ;
+  `--scope release` 1/1 ; `--scope radar` 1/1.
 - **Compteurs observés** (27/12, v1.0.34, retrait téléphone + TwouichTV) :
   smali 32/32 ; sync-readme 29 OK ; update 26/26 avec `work/decoded`
   (15/15 sans arbre) ; Vaft 20/20 ; chemins 77/77 ; `test_run_tests_check`

@@ -25,7 +25,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || { echo "❌ racine illisible : $ROOT" >&2; exit 1; }
 
 REPO="$(git remote get-url origin 2>/dev/null | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##')"
-REPO="${REPO:-Endymi0n74/Twouich}"
+REPO="${REPO:-Endymi0n74/TwouichTV}"
 SIGNER="$ROOT/tools/uber-apk-signer.jar"
 
 APK_RE='^Twouich_(v[0-9]+\.[0-9]+\.[0-9]+)\.apk$'

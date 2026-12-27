@@ -7,7 +7,7 @@
 - **La version téléphone est retirée.** Supprimés : `patch/patchlib/telephone.py` (2 557 lignes) et `mobile_ui.py` (1 090 lignes), le paquet smali `com/twouich/phone/` (7 fichiers : coquille, cartes, chat, émotes, récompenses), `PlayerKeepAlive.smali` et `TapClick.smali`, les ressources `patch/res/` et `patch/res-tv/` (layouts téléphone), `PARITE-CHAT.md` et les tests `test_phone_shell.py` / `check_phone_geometry.py`. Le pipeline ne garde que la TV : greffon anti-pub, capture de chaîne du lecteur (`twouichSetChannel`, `onCreate` + `x3`) qui arme le secours VaFT, identité, télémétrie neutralisée, services de premier plan, self-test, mise à jour, version, contrôles.
 - **Services de premier plan : il n'en reste que deux, ceux de la TV.** `AutoUpdateService` (dataSync) et `NotificationService` (specialUse) ; la permission `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `PlayerKeepAlive` et `supportsPictureInPicture` disparaissent du manifeste.
 - **L'application s'appelle TwouichTV.** Nom sous l'icône (`app_name`), libellé du manifeste, résumé de la notification, liste des accents, page À propos, page Nouveautés (`TwouichTV v1.0.34 (2026.12.27)`), pages légales et politique de confidentialité ; visuels réémis par `make_brand.py` avec le mot-symbole `TWOUICHTV`.
-- **Ce qui ne change pas.** Le paquet `com.s0und.s0undtv`, le certificat de signature, le dépôt `Endymi0n74/Twouich` et le nom de fichier `Twouich_v1.0.34.apk` : la mise à jour depuis la v1.0.33 s'installe par-dessus, session Twitch conservée.
+- **Ce qui ne change pas.** Le paquet `com.s0und.s0undtv`, le certificat de signature, le dépôt `Endymi0n74/TwouichTV` et le nom de fichier `Twouich_v1.0.34.apk` : la mise à jour depuis la v1.0.33 s'installe par-dessus, session Twitch conservée.
 - **Garde-fous du retrait.** `controles.check_no_phone()` refuse tout retour du paquet `com/twouich/phone`, de `PlayerKeepAlive`/`TapClick`, des marqueurs `twouich_phone*` dans `res/` et des reliquats PiP/veille dans le manifeste ; `test_smali_branches.py` vérifie l'absence des modules et smali retirés ; `test_apk.py` contrôle le dex, les ressources, les layouts et le manifeste du livrable.
 - **Tests** : build **107 contrôles OK** (31 assets de marque + 1 balayage du rouge) ; `test_smali_branches.py` 32/32 ; `test_apk.py` 29 ✅ (`ALLOW_UPDATE_JSON_LAG=1`) ; `test_brand.py` ✅ ; `sync-readme.py --check` ✅ ; `run_tests.py --check` (23 entrées) ; CI `--scope ci` 17/17 ; `check-secrets.py` 0 secret. **Vérifiée sur Freebox Pop le 27/12** : self-test 31/31 au lancement, interface TV et pages TwouichTV, deux lectures réelles sans erreur (297 playlists, aucune pub servie) — `DEVICE-JOURNAL.md` § 8.32.
 
@@ -270,7 +270,7 @@
 
 ## v1.0.0 — 15 septembre 2026
 
-Première release publique de [Twouich](https://github.com/Endymi0n74/Twouich), un client Android TV pour Twitch.
+Première release publique de [Twouich](https://github.com/Endymi0n74/TwouichTV), un client Android TV pour Twitch.
 
 ### Nouveautés
 

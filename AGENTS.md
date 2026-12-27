@@ -120,7 +120,7 @@ Les documents sont en français.
 ## 8. Release (sur demande uniquement)
 1. Incrémenter `VERSION_CODE` et `VERSION_NAME` dans `patch/build.sh`, ajouter l'entrée en tête de `CHANGELOG-twouich.md`, puis lancer `python patch/sync-readme.py`.
 2. Reconstruire. `update.json` doit décrire exactement le livrable : `APK`, `ReleaseDate`, `ReleaseType`, `VersionCode`, `VersionName`, `hasChangeLog`.
-3. **Le tag Git doit être identique au `VersionName`.** L'updater s'appuie dessus.
+3. **Le tag Git doit être identique au `VersionName`.** L'updater s'appuie dessus. Le titre de la release est `TwouichTV <VersionName>` (ex. `TwouichTV v1.0.34`).
 4. Joindre à la release l'APK de `dist/` **et** `changelog.html` (copie de `work/decoded/assets/S0undTV_changelog.html`). Sans ce fichier, la page « Nouveautés » est vide.
 5. Annoncer le SHA-256 de l'APK. La reproductibilité se prouve par `bash patch/check-reproducible.sh` : il copie la référence avant le build, reconstruit, compare octet pour octet, puis relit zipalign et les schémas de signature v1/v2/v3.
 6. Vérifier avec `bash patch/check-release.sh`. Il contrôle `update.json`, le tag, les assets et les octets servis. Il doit échouer (code 1) sur une version inexistante.

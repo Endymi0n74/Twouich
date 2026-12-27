@@ -21,7 +21,43 @@ v1.0.32 locale, docs et `EVOLUTIONS.md`) · 26/12 soir (sélecteur
 Twitch, panneau Récompenses, pause du chat, v1.0.32 locale) · 27/12
 (parité chat TV → téléphone, rotation du panneau d'émoticônes, peau du
 chat ; v1.0.33 publiée le 27/12) · 27/12 (retrait complet de la version
-téléphone, renommage en TwouichTV ; v1.0.34 publiée le 27/12).
+téléphone, renommage en TwouichTV ; v1.0.34 publiée le 27/12 ; dépôt et
+releases renommés en TwouichTV).
+
+## 27 décembre 2026 — dépôt et releases renommés en TwouichTV
+
+- **GitHub.** Renommage `Endymi0n74/Twouich` → `Endymi0n74/TwouichTV`
+  (`gh repo rename TwouichTV`), remote local mis à jour. Redirections
+  vérifiées : `raw.githubusercontent.com/Endymi0n74/Twouich/master/update.json`
+  répond 200 (l'app installée en v1.0.34 continue de lire `update.json`),
+  l'ancienne URL `releases/download/v1.0.34/Twouich_v1.0.34.apk` répond 301
+  vers le nouveau dépôt, l'ancien `releases/latest/download/changelog.html`
+  répond 301. Les 7 releases (`v1.0.25` à `v1.0.34`) sont titrées
+  « TwouichTV vX.Y.Z » ; assets, tags et `publishedAt` inchangés. Notes de
+  release alignées (URL du dépôt, titres).
+- **Dépôt.** Cité désormais `Endymi0n74/TwouichTV` : workflow (titre des
+  prochaines releases `TwouichTV $VERSION_NAME`, URL de contrôle des octets
+  servis), `BASELINE_URL` (`patch/build.sh`), `check-release.sh`,
+  `check-dist.sh`, `sync-readme.py`, `REPO` et pages embarquées
+  (`constants.py`, pages légale et confidentialité), message de
+  `greffon.py`, fixture `test_check_dist.sh`, badges README ; CHANGELOG
+  v1.0.34 (« Ce qui ne change pas ») et miroir `WHATS_NEW_EN` alignés,
+  README régénérés.
+- **Livrable.** L'APK publié v1.0.34 (SHA `37327b3a…`) reste l'asset et
+  `dist/Twouich_v1.0.34.apk` ; son URL embarquée est l'ancienne (redirigée).
+  Les sources post-renommage ne le reconstruisent plus à l'octet près ; le
+  prochain build (v1.0.35) embarquera la nouvelle URL.
+- **Vérifications.** Portée CI 17/17 (dont `test_script_paths` et
+  `test_check_dist` avec la nouvelle URL), `sync-readme.py --check` vert,
+  `check-secrets.py` 0 secret, `test_apk.py` « livrable conforme »,
+  `test_brand.py` « identité conforme ». `bash patch/check-dist.sh --check` :
+  7/8 APK de `dist/` identiques à leurs assets sur `Endymi0n74/TwouichTV`
+  (v1.0.25, 28, 29, 30, 31, 33, 34) ; seul v1.0.32, jamais publié, répond
+  404 (comme avant le renommage). Build de contrôle des sources renommées :
+  107 contrôles OK, signature et certificat vérifiés, nouvelle URL dans les
+  pages et l'updater ; il produit un APK de SHA `d9a513c4…` (non publié,
+  l'URL embarquée ayant changé) ; `dist/Twouich_v1.0.34.apk` restauré à
+  l'identique (`37327b3a…`).
 
 ## 27 décembre 2026 — retrait de la version téléphone, renommage en TwouichTV (v1.0.34)
 

@@ -7,7 +7,7 @@ import pathlib
 import re
 
 
-REPO = "Endymi0n74/Twouich"
+REPO = "Endymi0n74/TwouichTV"
 
 UPSTREAM = "S0und/S0undTV"
 
@@ -270,7 +270,7 @@ ABOUT_NEW = """<body>
     <h1>TwouichTV</h1>
     <p class="spacing">
     <b>client: </b>an Android TV client for Twitch<br>
-    <b>sources: </b><a href="https://github.com/Endymi0n74/Twouich">TwouichTV project</a><br>
+    <b>sources: </b><a href="https://github.com/Endymi0n74/TwouichTV">TwouichTV project</a><br>
     <b>based on: </b><a href="https://github.com/S0und/S0undTV">the original project</a><br>
     <b>credits: </b>thanks to the original authors and contributors. This build redistributes only patched binaries and the patches themselves.<br>
     </p>
@@ -285,7 +285,7 @@ CHANGELOG_OLD = """    <hr>
 # « Nouveautés » de l'app cite donc la release d'où vient le build, pas celle d'avant.
 CHANGELOG_NEW = """    <hr>
     <h1>TwouichTV {version} ({date})</h1>
-    <p class="spacing"><a href="https://github.com/Endymi0n74/Twouich">TwouichTV</a> — un client Android TV pour Twitch.</p>
+    <p class="spacing"><a href="https://github.com/Endymi0n74/TwouichTV">TwouichTV</a> — un client Android TV pour Twitch.</p>
 
     <h3>Ce qui change</h3>
     <ul>

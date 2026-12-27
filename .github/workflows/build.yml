@@ -279,7 +279,7 @@ jobs:
           # La release peut ne pas exister encore (tag poussé avant la release) :
           # la CI la crée avec des notes générées (éditables après coup).
           if ! gh release view "$VERSION_NAME" --json name --jq .name >/dev/null 2>&1; then
-            gh release create "$VERSION_NAME" --title "Twouich $VERSION_NAME" --generate-notes
+            gh release create "$VERSION_NAME" --title "TwouichTV $VERSION_NAME" --generate-notes
           fi
           # L'asset prend le nom du fichier local : le changelog doit donc être
           # copié sous son nom d'asset exact (changelog.html).
@@ -296,7 +296,7 @@ jobs:
           VERSION_NAME="$(sed -n 's/^VERSION_NAME=//p' patch/build.sh | head -1 | tr -d '"')"
           APK_NAME="$(sed -n 's/^APK_NAME=//p' patch/build.sh | head -1 | tr -d '"')"
           curl -sSL --max-time 120 -o /tmp/served.apk \
-            "https://github.com/Endymi0n74/Twouich/releases/download/$VERSION_NAME/$APK_NAME"
+            "https://github.com/Endymi0n74/TwouichTV/releases/download/$VERSION_NAME/$APK_NAME"
           LOCAL="$(sha256sum dist/$APK_NAME | awk '{print $1}')"
           SERVED="$(sha256sum /tmp/served.apk | awk '{print $1}')"
           echo "local  : $LOCAL"

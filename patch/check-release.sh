@@ -23,7 +23,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 REPO="$(git remote get-url origin 2>/dev/null | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##')"
-REPO="${REPO:-Endymi0n74/Twouich}"
+REPO="${REPO:-Endymi0n74/TwouichTV}"
 
 VERSION_CODE="$(sed -n 's/^VERSION_CODE=\(.*\)$/\1/p' patch/build.sh | head -1)"
 VERSION_NAME="$(sed -n 's/^VERSION_NAME="\(.*\)"$/\1/p' patch/build.sh | head -1)"
