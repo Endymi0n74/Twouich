@@ -45,7 +45,8 @@ v1.0.35 », update.json après la release, README et check-release.sh. »
   confidentialité) citent `Endymi0n74/TwouichTV`, et le dex plus ces pages
   portent `raw.githubusercontent.com/Endymi0n74/TwouichTV` et
   `github.com/Endymi0n74/TwouichTV/releases/` sans l'ancienne URL. Contrôle
-  négatif sur l'APK amont : 25 lignes d'échec attendues.
+  négatif sur l'APK amont : 25 lignes d'échec attendues ; sur l'APK v1.0.34,
+  les deux gardes 5c échouent (plus le titre de version v1.0.35).
 - **Vérification sur Freebox POP (27/12, 21:29–21:31).** Self-test sonde
   31/31 sur le livrable ; installation par-dessus la v1.0.34 (`Success`,
   `versionCode=182 versionName=v1.0.35`, `firstInstallTime` du 16/09

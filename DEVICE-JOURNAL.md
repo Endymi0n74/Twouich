@@ -2663,7 +2663,8 @@ Build `4570bcfa…` (`dist/Twouich_v1.0.35.apk`, 11 235 074 o, versionCode 182,
 - **URL du dépôt dans l'APK installé** : page À propos →
   `https://github.com/Endymi0n74/TwouichTV` ; politique de confidentialité →
   `github.com/Endymi0n74/TwouichTV` ; aucune trace de `Endymi0n74/Twouich/`
-  dans l'arbre décodé ni dans le dex (contrôlés par `test_apk.py`, 31 ✅).
+  dans l'arbre décodé (grep séparé) ni dans le dex et les quatre pages
+  embarquées (garde 5c de `test_apk.py`, qui échoue sur l'APK v1.0.34).
 - **État final** : launcher Freebox au premier plan (HOME), fichier de sonde
   `twouich-selftest.apk` retiré de `/data/local/tmp`. **Non observé** :
   pages À propos / confidentialité à l'écran (contenu vérifié dans l'APK

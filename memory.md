@@ -57,10 +57,11 @@ pas. Le dépôt GitHub et les releases s'appellent **TwouichTV** depuis le
   `TWOUICHTV`). Moteur TV inchangé.
 - Dépôt GitHub : `Endymi0n74/TwouichTV` depuis le 27/12/2026
   (ex-`Endymi0n74/Twouich` ; redirections GitHub vérifiées : `update.json`
-  brut en 200, ancien téléchargement d'asset en 301). Les 7 releases
-  (v1.0.25 à v1.0.34) sont titrées « TwouichTV vX.Y.Z » ; assets, tags et
-  `publishedAt` inchangés. Workflow, scripts, tests, README, pages
-  embarquées et constante `REPO` citent `Endymi0n74/TwouichTV`.
+  brut en 200, ancien téléchargement d'asset en 301). Les 8 releases
+  (v1.0.25 à v1.0.35) sont titrées « TwouichTV vX.Y.Z » ; le renommage des
+  7 premières a laissé assets, tags et `publishedAt` inchangés. Workflow,
+  scripts, tests, README, pages embarquées et constante `REPO` citent
+  `Endymi0n74/TwouichTV`.
 - Renommage et builds : la v1.0.35 publiée (`4570bcfa…`) embarque
   `Endymi0n74/TwouichTV` (`REPO`, pages, pages légales, CHANGELOG).
   `dist/Twouich_v1.0.34.apk` reste l'asset publié (`37327b3a…`) avec
@@ -91,9 +92,9 @@ pas. Le dépôt GitHub et les releases s'appellent **TwouichTV** depuis le
   (sonde puis lancement), interface TV et pages TwouichTV, deux captures de
   5 min (147 + 150 playlists, 0 erreur, 0 marqueur inconnu, aucune pub
   servie). Aucune coupure pub réelle observée ; mise à jour automatique non
-  rejouée (la v1.0.34 est la dernière annoncée : 181 = version installée) ;
-  pas de test sur émulateur pour la v1.0.34. Détail : `DEVICE-JOURNAL.md`
-  § 8.32.
+  rejouée (à la mesure, la v1.0.34 était la dernière annoncée : 181 = version
+  installée) ; pas de test sur émulateur pour la v1.0.34. Détail :
+  `DEVICE-JOURNAL.md` § 8.32.
 
 ## Architecture
 
@@ -156,10 +157,11 @@ pas ce tableau.
   reste mesure la suite inchangée) : smali 32/32 ; sync-readme 28 OK ; update
   26/26 avec `work/decoded` (15/15 sans arbre) ; Vaft 20/20 ; chemins 77/77 ;
   `test_run_tests_check` 33/33 ; `test_clean_work` 73/73 ; `test_analyzer`
-  20/20 ; `test_radar` 10/10 ; `test_brand` OK ; `test_apk` 31 ✅ sur
-  `dist/Twouich_v1.0.35.apk` (contrôle négatif sur l'APK amont : 25 lignes
-  d'échec attendues) ; build **107 contrôles OK** ; CI 17/17 ;
-  `check-secrets` 0 secret.
+  20/20 ; `test_radar` 10/10 ; `test_brand` OK ; `test_apk` 34 ✅ sans
+  drapeau (31 avec `ALLOW_UPDATE_JSON_LAG=1`) sur `dist/Twouich_v1.0.35.apk`
+  (contrôle négatif sur l'APK amont : 25 lignes d'échec attendues ; sur
+  l'APK v1.0.34, les deux gardes 5c échouent) ; build **107 contrôles OK** ;
+  CI 17/17 ; `check-secrets` 0 secret.
 - **Sautes prévues** : `test_update_check` sans arbre décodé ;
   `test_normalize_apk` sans `work/build` ; trois entrées `device` (self-test,
   installation, navigation manuelle) que la CI ne joue pas.
