@@ -80,9 +80,10 @@ pas. Le dépôt GitHub et les releases s'appellent **TwouichTV** depuis le
   Captures `images/` toutes refaites sur la Freebox Pop : splash et accueil
   en v1.0.34 (mot-symbole `TWOUICHTV`, accueil violet) ; réglage d'accent
   (`reglage-accent-twouich.jpg`, liste « Accent color » avec « TwouichTV »
-  coché) et parcours de mise à jour (`maj-dialogue.jpg`, v1.0.35 code 182 ;
-  `maj-installeur.jpg`, « TwouichTV ») en v1.0.35. Les README n'affichent
-  que le splash et l'accueil.
+  coché) en v1.0.35 ; parcours de mise à jour (`maj-dialogue.jpg`, v1.0.35
+  code 182 ; `maj-installeur.jpg`, « TwouichTV ») capturé lors de la mise à
+  jour v1.0.34 → v1.0.35 par l'app. Les README n'affichent que le splash et
+  l'accueil.
 - Tags : `v1.0.35`, `v1.0.34`, `v1.0.33`, `v1.0.31`, `v1.0.30`, `v1.0.29`,
   `v1.0.28`, `v1.0.26`, `v1.0.25`. `v1.0.25` reste volontairement : miroir
   de l'APK amont du repli.

@@ -2695,18 +2695,20 @@ JPEG 1280×720 (qualité 88) comme les autres.
   `firstInstallTime` inchangé (2026-09-16 20:35:14), `lastUpdateTime`
   2026-12-27 22:19:08 ; données et session conservées.
 - **Dialogue de mise à jour (v1.0.34 → v1.0.35).** Lancement à froid
-  (`monkey`) : `UpdateActivity` s'ouvre seule en ~4 s —
-  « New update available! », « Version: v1.0.35 / Version code: 182 »,
+  (`monkey`) : `UpdateActivity` s'ouvre seule (relevée au premier contrôle,
+  4 s après le lancement) — « New update available! », « Version: v1.0.35
+  / Version code: 182 »,
   « Changelog » (focus initial), « Install update », « Cancel » ; accueil
   TwouichTV violet à gauche. Capture → `images/maj-dialogue.jpg`
   (65 691 o). La v1.0.34 porte encore l'ancienne URL `Endymi0n74/Twouich`
   (redirigée par GitHub) : le dialogue s'ouvre et l'APK se télécharge
   depuis la release v1.0.35.
 - **Installeur système.** BAS ×1 (focus « Install update ») → valider :
-  l'app télécharge l'APK et ouvre `PackageInstallerActivity` en ~3 s —
-  icône et titre « TwouichTV », « Voulez-vous mettre à jour cette
-  application ? Vos données actuelles ne seront pas perdues. »,
-  ANNULER / INSTALLER. Capture → `images/maj-installeur.jpg` (51 105 o).
+  l'app télécharge l'APK et ouvre `PackageInstallerActivity` (relevée au
+  contrôle suivant, 2 à 3 s) — icône et titre « TwouichTV », « Voulez-vous
+  mettre à jour cette application ? Vos données actuelles ne seront pas
+  perdues. », ANNULER / INSTALLER. Capture → `images/maj-installeur.jpg`
+  (51 105 o).
 - **Pièges de la télécommande.** Dans l'installeur, le focus est d'abord
   sur le panneau (`ScrollView`), sans bouton marqué actif ; CENTER ne fait
   rien. DROITE amène le focus sur un bouton, dont l'identité doit être lue

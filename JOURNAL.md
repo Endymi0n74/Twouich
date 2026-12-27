@@ -38,9 +38,9 @@ les captures maj-* pour le README, avec le nom TwouichTV. »
 - **Parcours de mise à jour rejoué sur la Freebox (181 → 182 par l'app).**
   Rétrogradation volontaire `adb install -r -d dist/Twouich_v1.0.34.apk`
   (`firstInstallTime` inchangé), lancement à froid : `UpdateActivity`
-  s'ouvre seule en ~4 s (« New update available! — Version: v1.0.35 /
-  Version code: 182 ») → `images/maj-dialogue.jpg` (65 691 o, SHA-256
-  `52e7e071…`) ; « Install update » → installeur Android « TwouichTV »
+  s'ouvre seule (relevée à 4 s ; « New update available! — Version:
+  v1.0.35 / Version code: 182 ») → `images/maj-dialogue.jpg` (65 691 o,
+  SHA-256 `52e7e071…`) ; « Install update » → installeur Android « TwouichTV »
   avec son icône → `images/maj-installeur.jpg` (51 105 o, SHA-256
   `6c7ba0c9…`). Validation d'« INSTALLER » (focus vérifié à l'arbre) →
   v1.0.35 installée (`lastUpdateTime` 22:23:50, `firstInstallTime`
@@ -48,10 +48,11 @@ les captures maj-* pour le README, avec le nom TwouichTV. »
   livrable. Relance : `FireTVMainActivity` seule, aucun dialogue après
   16 s, `SELFTEST 31/31`. Détail et pièges de la télécommande :
   `DEVICE-JOURNAL.md` § 8.34.
-- **Docs.** `EVOLUTIONS.md` n° 6 clos ; `memory.md`, `CREDITS.md`,
-  `DEVICE-JOURNAL.md` § 8.34. README inchangés : le splash et l'accueil
-  référencés gardent leurs captures ; les trois autres restent dans
-  `images/` sans être affichées.
+- **Docs.** `EVOLUTIONS.md` n° 5 (mise à jour 181 → 182 faite) et n° 6
+  clos ; `memory.md`, `CREDITS.md`, `TEST-DEVICE.md`, `DEVICE-JOURNAL.md`
+  § 8.34. README inchangés : le splash et l'accueil référencés gardent
+  leurs captures ; les trois autres restent dans `images/` sans être
+  affichées.
 
 ## 27 décembre 2026 — v1.0.35 : URL Endymi0n74/TwouichTV dans l'APK (versionCode 182)
 
