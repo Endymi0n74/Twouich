@@ -44,15 +44,16 @@ travail : `AGENTS.md`.
   si l'étiquette manque), polarités du helper corrigées,
   teinte rappelée par le bouton « Opacité du chat » après `R0()`, garde TV,
   première instruction et crochets contrôlés dans l'arbre compilé ;
-  contrôle `test_apk.py` avec `ALLOW_UPDATE_JSON_LAG=1`, 89 ✅).
+  contrôle `test_apk.py` 89 ✅, sans forçage : `update.json` décrit v1.0.33).
 - README FR/EN : bloc d'installation pointé sur l'asset de la release
   v1.0.33 ; `patch/sync-readme.py` lit `update.json` pour choisir entre lien
   de release et phrase locale (`test_sync_readme.py` 29 OK).
 - Release publiée la plus récente : `v1.0.33` (versionCode 180, 27 décembre
   2026) — https://github.com/Endymi0n74/Twouich/releases/tag/v1.0.33 ;
-  `update.json` la décrira dans le commit d'annonce qui suit la publication
-  (juste après le tag, il décrit encore v1.0.31 : versionCode 178,
-  `ReleaseDate` 2026-12-11T15:05:08Z).
+  `update.json` la décrit (versionCode 180, `ReleaseDate`
+  2026-12-27T10:45:58Z, `hasChangeLog: true`) ; l'asset servi et le livrable
+  local sont identiques (SHA-256 `20321428…`, 11 349 013 o, vérifié après
+  publication).
 - Installé : sur l'émulateur BlueStacks (`127.0.0.1:5555`) build `20321428…`
   (`adb install -r` Success, 0 `FATAL EXCEPTION` au lancement, sans session
   Twitch). Sur le Xiaomi (`QOGQ694DEE5PLBGI`) : build `20321428…` installé

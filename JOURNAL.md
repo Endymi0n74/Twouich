@@ -20,7 +20,43 @@ v1.0.32 locale, docs et `EVOLUTIONS.md`) · 26/12 soir (sélecteur
 'd'émoticônes du chat téléphone, v1.0.32 locale) · 27/12 (émotes natives
 Twitch, panneau Récompenses, pause du chat, v1.0.32 locale) · 27/12
 (parité chat TV → téléphone, rotation du panneau d'émoticônes, peau du
-chat, v1.0.33 locale).
+chat ; v1.0.33 publiée le 27/12).
+
+## v1.0.33 — 27 décembre 2026 : parité chat TV → téléphone, peau du chat
+
+Tag `v1.0.33` (`versionCode 180`) ; la v1.0.32 (versionCode 179) n'a jamais
+été publiée seule. Release :
+https://github.com/Endymi0n74/Twouich/releases/tag/v1.0.33 — publiée le
+27 décembre 2026 à 10:45:58 UTC, assets `Twouich_v1.0.33.apk` (11 349 013 o)
+et `changelog.html` (2 065 o).
+
+- **Livrable.** `dist/Twouich_v1.0.33.apk`, 11 349 013 o, SHA-256
+  `20321428d1ba751e35dec9c85c6a24ae69a7deb5f70391706aeb82aac28ffd4a`.
+  Build sur arbre neuf : 303 contrôles OK ; `check-reproducible.sh` :
+  « octets identiques » (zipalign, signature v1+v2+v3 et certificat
+  vérifiés) ; smali 98/98 ; `test_apk.py` 89 « livrable conforme » ;
+  coquille 79 OK ; sync-readme 29 OK ; CI 19/19 ; `check-secrets` 0 secret.
+- **Octets servis.** L'asset téléchargé depuis la release est identique
+  octet pour octet au livrable local (`20321428…`, 11 349 013 o) ; le
+  `changelog.html` servi est identique à
+  `work/decoded/assets/S0undTV_changelog.html`.
+- **Annonce.** `update.json` décrit v1.0.33 (`APK` `Twouich_v1.0.33.apk`,
+  `ReleaseDate` 2026-12-27T10:45:58Z, `ReleaseType` 0, `VersionCode` 180,
+  `VersionName` v1.0.33, `hasChangeLog: true`), poussé après la release ;
+  README FR/EN pointés sur l'asset de la release (`sync-readme.py --check`
+  vert).
+- **Incident CI du premier tag.** Le premier commit étiqueté (`00c10d8`)
+  portait le lien de release dans les README sans `update.json` à jour :
+  `test_script_paths.py` (R4 : `sync-readme.py --check` depuis un répertoire
+  étranger) a échoué sur les deux jobs (master et tag), la CI n'a rien
+  publié. Corrigé par le commit d'annonce ; le tag `v1.0.33` a été déplacé
+  sur ce commit pour que l'arbre étiqueté soit cohérent (release et assets
+  inchangés).
+- **Contenu.** Voir l'entrée du 27/12 ci-dessous (parité chat TV → téléphone,
+  rotation du panneau d'émoticônes, peau du chat, `controles.verify()` en 21
+  contrôles nommés) ; la release regroupe aussi la peau Twitch mobile, le
+  sélecteur d'émoticônes, les récompenses et la pause du chat (v1.0.32).
+  Versions TV intactes.
 
 ## 27 décembre 2026 — parité chat TV → téléphone, rotation du panneau d'émoticônes, peau du chat (v1.0.33 locale)
 
