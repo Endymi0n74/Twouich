@@ -7,17 +7,18 @@ retirées **pendant** une coupure réelle — et pas seulement que l'app « a l'
 
 | Point | Valeur |
 |---|---|
-| Version validée sur appareil | **`v1.0.35`** (versionCode 182), mesure du **27/12/2026** (Freebox Player POP, Android 10) — candidate locale |
+| Version validée sur appareil | **`v1.0.35`** (versionCode 182), mesure du **27/12/2026** (Freebox Player POP, Android 10) — publiée le 27/12/2026 |
 | Verdict self-test | **`SELFTEST 31/31 verifications, flux filtre : 328 octets`** — sonde `app_process` sur le dex du livrable, puis au lancement de l'app installée |
 | Octets installés | SHA-256 `4570bcfa…908ccd` = `dist/Twouich_v1.0.35.apk` (relevé sur l'appareil et après `pull`) |
-| Version publiée | **`v1.0.34`** (versionCode 181, 27/12/2026) — `update.json` la décrit (release « latest ») |
+| Version publiée | **`v1.0.35`** (versionCode 182, 27/12/2026) — `update.json` la décrit (release « latest ») |
 
 La v1.0.35 fait pointer l'application vers le dépôt `Endymi0n74/TwouichTV` : interface TV et moteur
 inchangés. Vérification : installée par-dessus la v1.0.34 (données et session Twitch conservées,
 `firstInstallTime` inchangé), octets installés = livrable, self-test 31/31 (sonde puis lancement),
 page À propos et politique de confidentialité au lien `TwouichTV` dans l'APK installé, aucune
-trace de l'ancienne URL. Mise à jour automatique non rejouée : la v1.0.34 est la dernière annoncée
-(181 < 182). Détail : `DEVICE-JOURNAL.md` § 8.33.
+trace de l'ancienne URL. Mise à jour automatique non rejouée : la v1.0.35 est la dernière annoncée
+(182 = version installée, aucun dialogue attendu ; parcours 181 → 182 à observer). Détail :
+`DEVICE-JOURNAL.md` § 8.33.
 
 ## Par objectif — la commande et sa section
 

@@ -58,7 +58,16 @@ v1.0.35 », update.json après la release, README et check-release.sh. »
 - **Tests.** `test_apk.py` 31 ✅ (`ALLOW_UPDATE_JSON_LAG=1`), `test_brand.py`
   ✅, `sync-readme.py --check` ✅, `run_tests.py --check` (23 entrées) ✅,
   `check-secrets.py` 0 secret.
-- **Publication.** À compléter.
+- **Publication (27/12, 20:33–20:35 UTC).** Commit `745dfb4` poussé sur
+  `master`, tag `v1.0.35` ; le run tag `52167640590` est vert : build signé
+  Linux, release `TwouichTV v1.0.35` créée (titre « TwouichTV v1.0.35 ») avec
+  `Twouich_v1.0.35.apk` (11 235 074 o) et `changelog.html` (2 077 o),
+  `publishedAt` 2026-12-27T20:35:46Z, octets servis = livrable
+  (`4570bcfa…908ccd`), `--scope release` et `--scope dist` (4/4) verts ; run
+  master `52167636471` vert. Annonce : `update.json` décrit la v1.0.35
+  (versionCode 182, `ReleaseDate` 2026-12-27T20:35:46Z), README FR/EN
+  régénérés par `sync-readme.py` (lien de release, Nouveautés), docs
+  recalées.
 
 ## 27 décembre 2026 — dépôt et releases renommés en TwouichTV
 

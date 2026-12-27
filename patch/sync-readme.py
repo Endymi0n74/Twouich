@@ -131,7 +131,11 @@ WHATS_NEW_EN: dict[str, list[str]] = {
         "**Tests**: build **107 checks OK** (31 brand assets + 1 red sweep); "
         "`test_apk.py` 31 OK (`ALLOW_UPDATE_JSON_LAG=1`); `test_brand.py` OK; "
         "`sync-readme.py --check` OK; `run_tests.py --check` (23 entries); CI "
-        "`--scope ci` 17/17; `check-secrets.py` 0 secret.",
+        "`--scope ci` 17/17; `check-secrets.py` 0 secret. **Checked on Freebox "
+        "Pop on 27/12**: installed over v1.0.34 (Twitch session kept), "
+        "installed bytes = deliverable, self-test 31/31 at launch, About page "
+        "and privacy policy link to `TwouichTV` — `DEVICE-JOURNAL.md` section "
+        "8.33.",
     ],
     "v1.0.34": [
         "**The phone version is removed.** Deleted: `patch/patchlib/telephone.py` "

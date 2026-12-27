@@ -29,11 +29,11 @@ Application TV uniquement (Android TV et boîtiers TV) : la version téléphone 
 - **Documentation.** README (crédits, badges, liens), `AGENTS.md` § 8 (titre de release), `memory.md`, `JOURNAL.md`.
 - **Garde-fou du dépôt.** `test_apk.py` vérifie que les pages embarquées (À propos, Nouveautés, mentions légales, confidentialité) et l'URL de mise à jour citent `Endymi0n74/TwouichTV`, et qu'aucune trace de `Endymi0n74/Twouich/` ne subsiste dans l'APK (31 contrôles au lieu de 29).
 - **Ce qui ne change pas.** Le paquet `com.s0und.s0undtv`, le certificat de signature, le nom de fichier `Twouich_v1.0.35.apk` et le moteur TV : la mise à jour depuis la v1.0.34 s'installe par-dessus, session Twitch conservée.
-- **Tests** : build **107 contrôles OK** (31 assets de marque + 1 balayage du rouge) ; `test_apk.py` 31 ✅ (`ALLOW_UPDATE_JSON_LAG=1`) ; `test_brand.py` ✅ ; `sync-readme.py --check` ✅ ; `run_tests.py --check` (23 entrées) ; CI `--scope ci` 17/17 ; `check-secrets.py` 0 secret.
+- **Tests** : build **107 contrôles OK** (31 assets de marque + 1 balayage du rouge) ; `test_apk.py` 31 ✅ (`ALLOW_UPDATE_JSON_LAG=1`) ; `test_brand.py` ✅ ; `sync-readme.py --check` ✅ ; `run_tests.py --check` (23 entrées) ; CI `--scope ci` 17/17 ; `check-secrets.py` 0 secret. **Vérifiée sur Freebox Pop le 27/12** : installée par-dessus la v1.0.34 (session Twitch conservée), octets installés = livrable, self-test 31/31 au lancement, page À propos et confidentialité au lien `TwouichTV` — `DEVICE-JOURNAL.md` § 8.33.
 
 ## Installation
 
-Version locale, non publiée : `Twouich_v1.0.35.apk` n'est pas encore rattachée à une release (build local depuis le dépôt, voir `CHANGELOG-twouich.md`).
+Télécharger [`Twouich_v1.0.35.apk`](https://github.com/Endymi0n74/TwouichTV/releases/download/v1.0.35/Twouich_v1.0.35.apk) depuis la release publiée.
 
 ```bash
 adb install -r Twouich_v1.0.35.apk

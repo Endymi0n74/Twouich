@@ -29,11 +29,11 @@ TV-only app (Android TV and TV boxes): the phone version was removed in v1.0.34.
 - **Documentation.** README (credits, badges, links), `AGENTS.md` section 8 (release title), `memory.md`, `JOURNAL.md`.
 - **Repository guard.** `test_apk.py` checks that the embedded pages (About, What's new, legal notice, privacy policy) and the update URL cite `Endymi0n74/TwouichTV`, and that no `Endymi0n74/Twouich/` trace remains in the APK (31 checks instead of 29).
 - **What does not change.** The `com.s0und.s0undtv` package, the signing certificate, the `Twouich_v1.0.35.apk` file name and the TV engine: the update from v1.0.34 installs over it, Twitch session kept.
-- **Tests**: build **107 checks OK** (31 brand assets + 1 red sweep); `test_apk.py` 31 OK (`ALLOW_UPDATE_JSON_LAG=1`); `test_brand.py` OK; `sync-readme.py --check` OK; `run_tests.py --check` (23 entries); CI `--scope ci` 17/17; `check-secrets.py` 0 secret.
+- **Tests**: build **107 checks OK** (31 brand assets + 1 red sweep); `test_apk.py` 31 OK (`ALLOW_UPDATE_JSON_LAG=1`); `test_brand.py` OK; `sync-readme.py --check` OK; `run_tests.py --check` (23 entries); CI `--scope ci` 17/17; `check-secrets.py` 0 secret. **Checked on Freebox Pop on 27/12**: installed over v1.0.34 (Twitch session kept), installed bytes = deliverable, self-test 31/31 at launch, About page and privacy policy link to `TwouichTV` — `DEVICE-JOURNAL.md` section 8.33.
 
 ## Installation
 
-Local, unpublished build: `Twouich_v1.0.35.apk` is not attached to a release yet (local build from the repository, see `CHANGELOG-twouich.md`).
+Download [`Twouich_v1.0.35.apk`](https://github.com/Endymi0n74/TwouichTV/releases/download/v1.0.35/Twouich_v1.0.35.apk) from the published release.
 
 ```bash
 adb install -r Twouich_v1.0.35.apk

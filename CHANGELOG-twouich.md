@@ -2,14 +2,14 @@
 
 ## v1.0.35 — 27 décembre 2026
 
-> **Version locale, non publiée** (`versionCode 182`) : le dépôt et les releases s'appellent TwouichTV ; l'application embarque l'URL `Endymi0n74/TwouichTV`. APK : `Twouich_v1.0.35.apk`, paquet `com.s0und.s0undtv` et clé de signature inchangés.
+> **Publié le 27 décembre 2026** (`versionCode 182`) : le dépôt et les releases s'appellent TwouichTV ; l'application embarque l'URL `Endymi0n74/TwouichTV`. APK : `Twouich_v1.0.35.apk` (11 235 074 octets, SHA-256 `4570bcfaccfef51391811f932f4651aae519e5770aa14b094704c5846b908ccd`), paquet `com.s0und.s0undtv` et clé de signature inchangés.
 
 - **L'application cite le nouveau dépôt.** La constante `REPO` passe à `Endymi0n74/TwouichTV` : URL de mise à jour (`UpdateHelper`, `AutoUpdateService`), page À propos, page Nouveautés, mentions légales et politique de confidentialité. L'APK v1.0.34 gardait l'ancienne URL `Endymi0n74/Twouich`, redirigée par GitHub ; elle n'est plus embarquée.
 - **Releases et outillage au nom TwouichTV.** Le workflow titre les releases `TwouichTV <VersionName>` et contrôle les octets servis sur le nouveau dépôt ; `check-release.sh` vérifie le titre de la release (`TwouichTV vX.Y.Z`) ; `BASELINE_URL`, `check-release.sh`, `check-dist.sh`, `sync-readme.py`, la fixture `test_check_dist.sh` et le message de build citent `Endymi0n74/TwouichTV`.
 - **Documentation.** README (crédits, badges, liens), `AGENTS.md` § 8 (titre de release), `memory.md`, `JOURNAL.md`.
 - **Garde-fou du dépôt.** `test_apk.py` vérifie que les pages embarquées (À propos, Nouveautés, mentions légales, confidentialité) et l'URL de mise à jour citent `Endymi0n74/TwouichTV`, et qu'aucune trace de `Endymi0n74/Twouich/` ne subsiste dans l'APK (31 contrôles au lieu de 29).
 - **Ce qui ne change pas.** Le paquet `com.s0und.s0undtv`, le certificat de signature, le nom de fichier `Twouich_v1.0.35.apk` et le moteur TV : la mise à jour depuis la v1.0.34 s'installe par-dessus, session Twitch conservée.
-- **Tests** : build **107 contrôles OK** (31 assets de marque + 1 balayage du rouge) ; `test_apk.py` 31 ✅ (`ALLOW_UPDATE_JSON_LAG=1`) ; `test_brand.py` ✅ ; `sync-readme.py --check` ✅ ; `run_tests.py --check` (23 entrées) ; CI `--scope ci` 17/17 ; `check-secrets.py` 0 secret.
+- **Tests** : build **107 contrôles OK** (31 assets de marque + 1 balayage du rouge) ; `test_apk.py` 31 ✅ (`ALLOW_UPDATE_JSON_LAG=1`) ; `test_brand.py` ✅ ; `sync-readme.py --check` ✅ ; `run_tests.py --check` (23 entrées) ; CI `--scope ci` 17/17 ; `check-secrets.py` 0 secret. **Vérifiée sur Freebox Pop le 27/12** : installée par-dessus la v1.0.34 (session Twitch conservée), octets installés = livrable, self-test 31/31 au lancement, page À propos et confidentialité au lien `TwouichTV` — `DEVICE-JOURNAL.md` § 8.33.
 
 ## v1.0.34 — 27 décembre 2026
 
