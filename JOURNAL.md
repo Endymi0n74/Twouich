@@ -48,10 +48,16 @@ et `changelog.html` (2 065 o).
 - **Incident CI du premier tag.** Le premier commit étiqueté (`00c10d8`)
   portait le lien de release dans les README sans `update.json` à jour :
   `test_script_paths.py` (R4 : `sync-readme.py --check` depuis un répertoire
-  étranger) a échoué sur les deux jobs (master et tag), la CI n'a rien
-  publié. Corrigé par le commit d'annonce ; le tag `v1.0.33` a été déplacé
-  sur ce commit pour que l'arbre étiqueté soit cohérent (release et assets
-  inchangés).
+  étranger) a échoué sur les deux jobs (runs `52096907520` master et
+  `52096909789` tag), la CI n'a rien publié. Corrigé par le commit d'annonce ;
+  le tag `v1.0.33` a été déplacé sur ce commit pour que l'arbre étiqueté soit
+  cohérent (release et assets inchangés).
+- **CI de la version publiée.** Run master `52097482990` vert (build non
+  signé) ; run tag `52097485565` vert : rebuild signé sur Linux identique
+  octet pour octet à l'asset publié (« octets identiques : le rebuild
+  n'apporte rien, aucun upload »), `--scope release` 1/1, signature vérifiée,
+  `--scope dist` vert. `check-release.sh` : chaîne cohérente (`update.json`
+  → tag → asset → octets du livrable).
 - **Contenu.** Voir l'entrée du 27/12 ci-dessous (parité chat TV → téléphone,
   rotation du panneau d'émoticônes, peau du chat, `controles.verify()` en 21
   contrôles nommés) ; la release regroupe aussi la peau Twitch mobile, le
