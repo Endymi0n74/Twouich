@@ -105,6 +105,13 @@ Version locale `v1.0.34` (`versionCode 181`, non publiée, non commitée ;
   (lien de release dans Installation, Nouveautés régénérées, captures
   splash et accueil refaites sur la Freebox). Le workflow CI vérifie
   désormais la page Nouveautés au nom `TwouichTV` (`TwouichTV v1.0.34`).
+  Runs master `52157539094` puis `52158247687` (après annonce) verts ;
+  run tag `52158251848` sur le commit d'annonce (`7c53805`) vert : rebuild
+  identique, assets de la release non réécrits (horodatage 19:11 conservé),
+  `--scope release` et `--scope dist` verts. `bash patch/check-release.sh`
+  (27/12) : 4/4 ✅ — livrable local, `update.json` sur `origin/master`,
+  assets et drapeau « latest », octets servis = livrable ; chaîne
+  cohérente.
 - **Non fait.** Aucune coupure publicitaire réelle observée sur la Freebox ;
   pas de test sur émulateur pour la v1.0.34 ; mise à jour automatique non
   rejouée (la v1.0.34 est publiée : parcours 180 → 181 à observer).
