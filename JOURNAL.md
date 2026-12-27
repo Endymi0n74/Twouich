@@ -15,7 +15,392 @@ traces ; ils ne remplacent pas l'état courant.
 Repères : 24/10 (repli baseline, v1.0.25, v1.0.26) · 25/10 (RETOUR,
 v1.0.28) · 09/11 (lecteur, PiP, v1.0.29) · 10/12 (nettoyage, tests,
 reproductibilité) · 11/12 (v1.0.30 et v1.0.31, caches, `dist/`, découpage,
-preuve finale).
+preuve finale) · 26/12 (peau téléphone Twitch mobile, `mobile_ui.py`,
+v1.0.32 locale, docs et `EVOLUTIONS.md`) · 26/12 soir (sélecteur
+'d'émoticônes du chat téléphone, v1.0.32 locale) · 27/12 (émotes natives
+Twitch, panneau Récompenses, pause du chat, v1.0.32 locale) · 27/12
+(parité chat TV → téléphone, rotation du panneau d'émoticônes, peau du
+chat, v1.0.33 locale).
+
+## 27 décembre 2026 — parité chat TV → téléphone, rotation du panneau d'émoticônes, peau du chat (v1.0.33 locale)
+
+Version locale `v1.0.33` (`versionCode 180`, non publiée, non commitée).
+Aucune modification TV ; aucun commit, tag ni release. Build final (après la
+passe d'audit du même jour) `dist/Twouich_v1.0.33.apk` : 11 349 013 o,
+SHA-256 `20321428d1ba751e35dec9c85c6a24ae69a7deb5f70391706aeb82aac28ffd4a`
+(builds intermédiaires `01fe2831…` et `8ad072eb…`, remplacés).
+
+- **Parité chat TV → téléphone** : inventaire `PARITE-CHAT.md` ; « Show/hide
+  chat » actif et « Show chat on startup » (`pref_show_chat`, `e2`) respecté ;
+  boutons « Fond du chat » (`Q0()` + teinte) et « Opacité du chat » (`R0()`)
+  dans la grille d'options ; écarts non applicables documentés. Détail :
+  `CHANGELOG-twouich.md`.
+- **Rotation du panneau d'émoticônes** : `EmotePicker.reapply(Activity)` /
+  `syncWidth(Activity)` (règle `0xb`, pas `0x13`), rappelés par l'épilogue de
+  `twouichPhoneStackedLayout()` et `twouichChatCollapse()` ; vérifié à
+  l'écran sur le Xiaomi (paysage, retour portrait, repli, Show/hide chat,
+  Show chat on startup) ; défaut mesuré avant : panneau `[0,414][2712,1168]`
+  sur saisie `[2041,995][2189,1132]`.
+- **Peau du chat Default + 60 %** : `H0()` (thème `Default` → `L2[0]`),
+  `PlayerActivity$H.w()` et `PlayerActivity$K.h()` écrasaient la peau ;
+  crochets idempotents dans `$H.w()` / `$K.h()`, `twouichPhoneChatTint()`
+  public et gardé TV. Instrumentation : le helper sortait sur `E` non nul
+  (`if-nez` au lieu d'`if-eqz`) et sur `u2` non nul ; corrigé (smali 96/96,
+  build 300 contrôles). **Vérification à l'écran du démarrage à froid non
+  rejouée** : Xiaomi déconnecté d'ADB à 09:17, BlueStacks sans session
+  Twitch. Détail : `DEVICE-JOURNAL.md` § 8.31. La peau après le bouton
+  « Fond du chat » avait été vue sur le Xiaomi avec un build antérieur au
+  refactor du helper (avant la correction des polarités) ; pas revue depuis.
+- **Passe d'audit (27/12, ~10:00) — cycle d'opacité et crochets `R0()`/`H0()`** :
+  `twouichPhoneCycleChatOpacity()` appelait `R0()` sans rappeler
+  `twouichPhoneChatTint()` (revenu à 60 % en Default → voile TV `L2[0]`).
+  Corrigé : appel de la teinte après `R0()` ; `_hook_chat_tint_after_paints()`
+  dans `write_player` crochète `PlayerActivity.R0()` (1 `return-void`) et
+  `PlayerActivity.H0()` (2 `return-void`, `Default` → `L2[0]`, autre → `k.d`),
+  mêmes marqueurs que `$H.w()`/`$K.h()`. 3 contrôles de l'arbre compilé dans
+  `controles.py` (garde `twouichTvInterface()` + `if-nez v2`, seuil dp unique,
+  polarités, crochets, boutons) et 1 contrôle smali sur l'appel/crochets.
+  Audit (unique) : le retrait des marqueurs ne prenait qu'un bloc alors que
+  `H0()` en porte deux (2, puis 3, puis 4 appels sur un arbre réutilisé) —
+  corrigé par une boucle `while` et un test comportemental à deux passes
+  (R0 1/1, H0 2/2, 2e passe sans changement) ; message du contrôle précisé
+  (nombre trouvé / attendu). Rebuild : SHA inchangé `8ad072eb…` (arbre neuf,
+  smali identique), 303 contrôles OK.
+- **Deuxième passe de nettoyage (27/12, ~10:37–10:40)** :
+  `twouichPhoneChatTint()` commence par la garde `twouichTvInterface()`
+  (directive d'une ligne `# twouich-garde-tv:tw_phone_tint_done` réécrite
+  par `use_tv_interface_guard()`, `fail()` si l'étiquette manque ; plus de
+  `getResources()`/`getConfiguration()` avant elle) ; helpers uniques
+  `tint_hook()` / `strip_tint_hooks()` (boucle sur tous les blocs, `fail()`
+  hors marqueur) partagés par `R0()`/`H0()` et `$H.w()`/`$K.h()` ;
+  `controles.py` exige la garde en première instruction compilée ; smali
+  98/98. Audit unique : sentinelle à lignes mortes remplacée par la
+  directive d'une ligne, message d'invariant avec le nombre de seuils dp ;
+  rebuild sur arbre neuf → smali identique. Build `20321428…`
+  (remplace `8ad072eb…`), 303 contrôles OK. **Revérifié à l'écran sur le
+  Xiaomi (~10:39)** : démarrage à froid peau `(24,24,27)` sur 4 270/4 880
+  échantillons de (0,960,1220,2560), « Fond du chat » Grey `(79,78,79)`… →
+  Black `(0,0,0)` 100 % → Default `(24,24,27)` 100 %, « Opacité du chat »
+  appuis 1–10 `(0,0,0)` 100 % puis 11e appui (retour 60 % Default) peau
+  `(24,24,27)` 100 %, 0 `FATAL EXCEPTION`, self-test 31/31.
+- **Découpe de `controles.verify()` (évolution n° 5, 27/12)** : `verify()`
+  n'est plus qu'un enchaînement ordonné de 21 contrôles nommés `check_*`
+  (+ `stamp_greffes`, `_read`, `_method_body`, `_stacked_layout`,
+  `_needle_targets`) ; chaque fonction rend le nombre de vérifications
+  qu'elle ajoute et échoue par `fail()` à la première régression ; blocs
+    déplacés tels quels (mêmes messages, même ordre). `controles.py` 669 →
+  842 lignes, 862 après audit (`_check_registre()` refuse au build un
+  `check_*` non appelé par `verify()`, vérifié sur un contrôle orphelin
+  factice : le build échouerait), puis **856** après le nettoyage, **863**
+  après l'audit de cette passe : 17 docstrings qui répétaient le commentaire
+  voisin retirées, 8 blocs d'extraction refaits à la main (10 méthodes :
+  `twouichPhoneChatTint`, `twouichTvInterface`, `R0`, `H0`,
+  `twouichPhoneCycleChatBackground`, `twouichPhoneCycleChatOpacity`,
+  `onResume`, `twouichChatRestore`, `twouichPhoneStackedLayout`,
+  `twouichPhoneView`) remplacés par `_method_body()` (7 blocs) /
+  `_stacked_layout()` (1 bloc), deux lignes vides entre fonctions ; puis
+  `_check_registre()` lit les appels dans l'AST de `verify()` (une mention
+  en commentaire ou en docstring ne compte pas ; vérifié sur un contrôle
+  orphelin factice) et l'alias mort `manifest_features = manifest_path`
+  est retiré. `verify()` : 38 lignes (l. 826–863, dont 6 de docstring, 32
+  de code). Builds sur arbre neuf : **303 contrôles OK**, SHA inchangé
+  `20321428…` (déplacement pur), smali 98/98, `test_apk.py` 89 « livrable
+  conforme ».
+- **Vérifications** : smali 98/98 ; `test_apk.py` 89 ✅
+  (`ALLOW_UPDATE_JSON_LAG=1`, empreinte `20321428…`) ; build **303 contrôles
+  OK** ; coquille 79 OK ; sync-readme 29 OK ; `test_run_tests_check` 33/33 ;
+  `test_script_paths` 83/83 ; `test_update_check` 26/26 ; `test_vaft` 20/20 ;
+  `run_tests.py --check` (25 entrées) ; CI 19/19 ; `check-secrets` 0 secret ;
+  0 `FATAL EXCEPTION` au lancement sur BlueStacks (build `20321428…`
+  installé). `telephone.py` 2 557 lignes, `controles.py` 863,
+  `EmotePicker.smali` 1 990, `constants.py` 1 601.
+- **Vérification à l'écran du build `8ad072eb…` sur le Xiaomi (27/12,
+  10:25–10:30)** : téléphone absent d'ADB vers 10:00 (aucun USB `VID_2717`,
+  mDNS vide, seul BlueStacks répond), de retour à 10:24 ; `adb install -r`
+  Success, `versionName=v1.0.33`, self-test embarqué 31/31 au lancement.
+  `theburntpeanut` hors ligne (toast « Selected stream is not online
+  anymore! ») → direct de test `zacknani` (627 spectateurs). Démarrage à
+  froid (`am force-stop` + deep link `s0undtv://stream`) : zone du chat
+  `(24,24,27)` sur 3 849/4 880 échantillons de (0,960,1220,2560). Bouton
+  « Fond du chat » : Grey `(79,78,79)`…, Black `(0,0,0)` 100 %, Default →
+  peau `(24,24,27)` 100 %. Bouton « Opacité du chat » : appuis 1 à 10 →
+  `(0,0,0)` 100 % (voile TV), 11e appui (retour à 60 % en Default) → peau
+  `(24,24,27)` 100 %. Rotation `wm size 2712x1220` : chat à droite
+  `(24,24,27)` dominant ; retour `wm size reset` → peau `(24,24,27)` 100 %.
+  0 `FATAL EXCEPTION`. Détail : `DEVICE-JOURNAL.md` § 8.31.
+
+## 27 décembre 2026 — chat téléphone : émotes natives, récompenses, pause (v1.0.32 locale)
+
+Version locale `v1.0.32` (`versionCode 179`, non publiée, non commitée).
+Aucune modification TV ; aucun commit, tag ni release. Build final
+`dist/Twouich_v1.0.32.apk` : 11 344 750 o, SHA-256
+`5736f256b242849b68187b32a82946c1313ed84165f0234b0fbf80629a2b1696`.
+
+- **Émotes natives Twitch** : hook `EmotePicker.recordNative` avant
+  `LA6/n;->j()Z` dans `A6/m.c` (type TWITCH seulement, code lu dans le
+  message, URL `LA6/n.e()`), registre persisté dans `twouich_emotes` clés
+  `native`/`native_channel`, fusion sans écraser BTTV/FFZ/7TV. Vérifié à
+  l'écran : `LUL` dans « Toutes », appui → `LUL ` inséré dans
+  `ET_SendMessage`, puis `LUL` en tête de « Souvent utilisées ».
+- **Récompenses** : bouton « Récompenses » (nouveau `ChannelRewards.smali`,
+  1 584 lignes) → GQL `ChannelPointsContext` avec le jeton `User/TOKEN`
+  relu par `P6/c.c`, puis repli anonyme si Twitch refuse (HTTP 401).
+  Mesuré sur le Xiaomi (chaîne TheBurntPeanut en direct) :
+  `recompenses : token=oui http=401 reponse=null` puis
+  `recompenses : repli anonyme http=200 ok=oui` ; le panneau affiche
+  « Récompenses de TheBurntPeanut » et les récompenses réelles
+  (Sound Alert: Applause 500 points · Désactivée, etc.), avec le message
+  « Connectez-vous à Twitch (Réglages)... » à la place du solde. Aucun faux
+  solde. Blocage documenté dans `EVOLUTIONS.md` n° 9.
+- **Pause du chat** : bouton « Pause du chat » (`ChatPauseClick.smali`)
+  ajouté à l'exécution à la `ButtonGrid` téléphone (15e enfant, 3e rangée ;
+  hauteur de la grille portée de 2 à 3 rangées), appelle `PlayerActivity.x1()`.
+  Vérifié à l'écran : « Chat is paused » (rouge) et chat figé, puis
+  « Chat is resumed » et chat relancé.
+- **Défauts smali corrigés en mise au point** : `.locals 1` avec v1
+  (`VerifyError` sur `closeIfOpen`), `Landroid/app/Window` au lieu de
+  `Landroid/view/Window` (`NoSuchMethodError`), `LinearLayout$MarginLayoutParams`
+  inexistant (`ClassNotFoundException`), branches `if-eqz`/`if-nez` et
+  comparaisons inversées dans les nouveaux greffons, `optString` Android qui
+  rend « null » pour un prompt JSON nul, grille d'options à 3 rangées
+  rognée par une hauteur de 2 rangées.
+- **Vérifications** : `test_smali_branches.py` 93/93 ; `test_apk.py` 88 ✅
+  (`ALLOW_UPDATE_JSON_LAG=1`) ; build 288 contrôles OK ; `test_phone_shell.py`
+  79 OK ; `run_tests.py --check` vert ; portée CI 19/19 ; self-test embarqué
+  31/31 ; 0 `FATAL EXCEPTION` sur le parcours (détail `DEVICE-JOURNAL.md`
+  § 8.30).
+
+## 26 décembre 2026 — sélecteur d'émoticônes du chat téléphone (v1.0.32 locale)
+
+Version locale `v1.0.32` (`versionCode 179`, non publiée, non commitée).
+Aucune modification TV ; aucun commit, tag ni release.
+
+- **Demande** : deux captures de Twitch mobile (barre de tchat avec bouton
+  émoticônes, panneau « Souvent utilisées » en grille de 5 colonnes, puis
+  panneau « Récompenses de Antistar » et « Votre série de visionnages : 2 »).
+  Faisable sans API Twitch : le sélecteur d'émoticônes. Le reste (points de
+  chaîne, récompenses, série) est impossible en l'état — l'amont n'a ni
+  session Twitch pour GQL ni requête points/Helix — et proposé dans
+  `EVOLUTIONS.md` n° 9.
+- **Greffon** (`patch/smali/com/twouich/phone/EmotePicker.smali`, 1 351
+  lignes ; `patch/res/layout/twouich_emote_panel.xml` ;
+  `patch/res/drawable/twouich_ic_emote.xml`) : bouton « Émoticônes » dans
+  `include_send_chat_message_window_phone.xml` (entre le champ et Envoyer,
+  `onClick=twouichPhoneToggleEmotes`), panneau inclus dans le seul
+  `res/layout/activity_player.xml` téléphone. Ouvert, le panneau occupe le
+  bas de l'écran à la place du clavier ; `adjustLayout` remonte la saisie
+  (marge basse) et raccourcit le chat d'autant, comme le fait le clavier
+  dans `twouichPhoneStackedLayout` ; la veille `PhoneLayoutWatch` ne réagit
+  pas (même signature de boîte).
+- **Source des émoticônes** : cartes déjà chargées par le chat via
+  `A6/c.twouichEmotes()` (copie de `o` + `g` dans un nouveau HashMap),
+  `A6/g.twouichEmotes()` (délègue à `l0`), `PlayerActivity.twouichPhoneEmotes()`
+  (via `w2().e()`). Les émotes natives Twitch (tags IRC) ne sont pas dans
+  ces cartes et restent hors grille.
+- **Pièges smali corrigés avant livraison** (mesurés à l'écran, pas par le
+  build) : `if-eqz` saute si la valeur EST zéro et `if-nez` si elle ne
+  l'est PAS — la première version du greffon avait tous les tests nuls
+  inversés (le panneau ne s'ouvrait pas ; un garde inversé a même produit
+  un NPE au 1er appui), même faute dans le lecteur `A6/g` (`if-nez` sur
+  `l0`), dans `loadRecent` (`isEmpty`) et dans `closePanel`
+  (`getVisibility`) ; le listener unique était sauté (`if-nez` au lieu
+  d'`if-eqz`). Corrigés, rejoués sur le téléphone. Leçon : relire chaque
+  `if-*z` avec la table du fichier, un test statique ne voit pas une
+  polarité inversée.
+- **Géométrie** : un premier ancrage `layout_above="@id/SendMessageWindow"`
+  + `alignParentBottom` collait le panneau au bas de l'écran par-dessus la
+  saisie et le chat (constaté sur capture). Retenu : panneau ancré en bas
+  (`alignParentBottom`), saisie remontée de la hauteur du panneau
+  (232 dp = 754 px ici), chat raccourci d'autant ; largeur du panneau
+  alignée sur `SendMessageWindow` en paysage (règle `ALIGN_PARENT_END`).
+- **Contrôles et tests** : 13 entrées de plus dans `controles.py`
+  (272 contrôles OK), 4 contrôles dans `test_apk.py` (88 ✅ : bouton,
+  panneau et identifiants compilés, panneau inclus dans le seul layout
+  lecteur téléphone, greffon et lecteurs dans le dex), 4 verrous dans
+  `test_smali_branches.py` (93/93 : greffon, rangée, panneau, aucune trace
+  TV). `telephone.py` 2 033 lignes, `controles.py` 544 lignes.
+- **Build** : `dist/Twouich_v1.0.32.apk` 11 336 394 o, SHA-256
+  `e038eb8e6046137e0fecd274c7965fbef2b544c37e66881481beae89787f52f0`
+  (remplace `8090546a…`), signé v1+v2+v3, 272 contrôles OK.
+- **Mesure appareil** : téléphone Xiaomi (Android 16, 1220×2712) déverrouillé ;
+  détail et bornes dans `DEVICE-JOURNAL.md` § 8.29. 0 `FATAL EXCEPTION`.
+- Aucun commit, aucune publication.
+
+## 26 décembre 2026 — peau téléphone Twitch mobile, module `mobile_ui.py` (v1.0.32 locale)
+
+Version locale `v1.0.32` (`versionCode 179`, non publiée, non commitée).
+Aucun changement TV ; aucun commit, tag ni release.
+
+- **Constat sur le téléphone** (Xiaomi 24095PCADG, Android 16, 1220×2712,
+  520 dpi, écran verrouillé par verrou sécurisé : mesures par
+  `dumpsys activity top`, aucune capture possible). Avant : accueil
+  `[0,0][1220,2510]` sous la barre d'état (130 px), orbe de recherche
+  `[114,101][283,270]`, titre Leanback haut de 371 px, barre d'onglets
+  `[0,2530][1220,2712]` sous la zone de gestes (52 px, `navigationBars`
+  `[0,2660][1220,2712]`). Cause : cible 35, Android 15+ impose le tracé bord
+  à bord ; `FLAG_FULLSCREEN` hérité de la TV est ignoré.
+- **Coquille** (`patch_phone_shell`, `mobile_ui.py`) : racine
+  `twouich_phone_root` avec `fitsSystemWindows="true"` et fond `#0E0E10` ;
+  barre basse plate de 56 dp, hairline `#2F2F35`, sans coins ni élévation ;
+  onglet actif `#BF94FF`, inactifs `#ADADB8` ; libellés « Accueil /
+  Parcourir / Réglages ». `twouich_phone_nav_bg.xml` retiré (plus référencé).
+- **Marges** : `lb_browse_padding_top` 8 dp (le style
+  `Widget.Leanback.TitleView` la lit en haut ET en bas : seule
+  responsable de 371 → 247 px), `lb_browse_padding_bottom` 12 dp et
+  `lb_browse_padding_start/end` 16/16 dp (rangées et grilles de
+  l'accueil et de la Recherche), `lb_browse_title_text_size` 20 sp côté
+  téléphone ; valeurs d'amont restaurées dans `values-sw600dp` et
+  `values-sw540dp` (helper `install_phone_dimens`, partagé avec l'écran
+  de chaîne).
+- **Mesure après (`v1.0.32`, `adb install -r` sans perte de session,
+  `firstInstallTime` 2026-10-24 inchangé)** : racine `[0,0][1220,2712]`,
+  accueil `[0,130][1220,2458]`, titre `[0,0][1220,247]`, orbe
+  `[52,39][221,208]` (16 dp du bord gauche, x = 52 px ; 169 px de large),
+  barre d'onglets `[0,2478][1220,2660]`. `fitsSystemWindows` suit les insets
+  en direct : écran éteint, `navigationBars` invisible → marge basse 0 ;
+  écran rallumé → 52 px. `SELFTEST 31/31`, aucun `FATAL EXCEPTION`.
+  Le rendu n'a pas été vu à l'écran (verrou sécurisé) : à confirmer par
+  l'utilisateur après déverrouillage.
+- **Refactor** : peau téléphone extraite dans `patch/patchlib/mobile_ui.py`
+  (12 fonctions + bloc UI de `constants.py`), `mobile_ui.py` 983 lignes,
+  `telephone.py` 2 651 → 1 896 lignes (lecteur seul), `constants.py`
+  1 645 → 1 532 lignes ; `patch.py`
+  importe `mobile_ui` et appelle `patch_phone_shell` avant
+  `patch_smartphone_navigation` ; `controles.py` importe `mobile_ui`.
+- **Livrable écrasé puis restauré** : le build local intermédiaire en v1.0.31
+  avait remplacé `dist/Twouich_v1.0.31.apk` (publié, `d3fc3e9f…`) ; l'asset
+  de la release a été retéléchargé et remis dans `dist/` (SHA vérifié).
+- **Passe d'audit** : branche morte `remove_phone_quick_action_layout`
+  retirée (le layout entier est reposé), paramètre `here` de
+  `patch_smartphone_navigation` supprimé, `import shutil` inutile retiré,
+  `install_phone_assets` retire aussi `twouich_phone_nav_bg.xml` d'un arbre
+  réutilisé, chiffres des docs recomptés ; rebuild après retouches → même
+  SHA `ff081bb9…` (reproductible).
+- **Passe documentation (26/12, sans changement d'APK)** : `sync-readme.py`
+  lit `update.json` et décrit v1.0.32 comme version locale non publiée
+  (bloc d'installation sans URL de release ; le lien de release n'apparaît
+  que si la version figure dans `update.json`) ; `test_sync_readme.py`
+  (29 OK) couvre les deux formes, les bascules, le refus d'une URL pour
+  une version non publiée (FR et EN) et les lignes en double ; CHANGELOG corrigé sur la hauteur du titre
+  (seule `lb_browse_padding_top` en haut et en bas : 371 → 247 px ;
+  `lb_browse_padding_bottom` et `lb_browse_padding_start/end` décalent
+  rangées et grilles de l'accueil et de la Recherche) ; chiffres recomptés ;
+  `EVOLUTIONS.md` créé (8 évolutions proposées : bénéfice, risque TV,
+  ampleur, rien d'implémenté). Aucune source de build touchée :
+  `dist/Twouich_v1.0.32.apk` garde son SHA `ff081bb9…`, pas de rebuild.
+ - **Corrections post-audit (26/12)** : `test_sync_readme.py` rendu
+   indépendant des numéros de version (29 OK, EN couvert) ;
+   `fix_link_block` converge sur une ligne possédée en double et
+   `--check` garde la même ligne ; en-tête de `sync-readme.py` à cinq
+   règles + rappel de relance après poussée d'`update.json` ; étape 8
+   ajoutée dans AGENTS.md §8 (« Quand `update.json` est poussé :
+   relancer `python patch/sync-readme.py`, commiter les README ») ;
+   puce CHANGELOG v1.0.32 resserrée (cause exacte : `Widget.Leanback.Rows`,
+   `HorizontalGridView`, `GridItems`, `Headers`) ; `patch_phone_surfaces`
+   rangé dans `phone_panels.py` dans `EVOLUTIONS.md` ; réserve
+   `--scope dist` ajoutée dans `memory.md`.
+- **Passe page Recherche (26/12, mesurée sur le téléphone déverrouillé)** : capture
+  du 26/12 (19:56) — page « Parcourir » (`SearchActivity`) inutilisable en
+  portrait : `lb_search_fragment.xml` et `lb_search_bar.xml` sont des
+  gabarits TV (champ 600 dp précédé de 56 + 52 + 70 dp = 778 dp ; sur
+  375 dp de large, le champ sortait de l'écran à partir de x = 197 dp, la
+  barre passait sous la barre d'état et le texte était coupé « Énoncez
+  votre recherch »). `patch_phone_search()` dans `mobile_ui.py` (1 090
+  lignes ; `patch.py` 130) : racine `fitsSystemWindows`, orbe à 16 dp,
+  champ pleine largeur (12 dp après l'orbe, 16 dp à droite, texte 16 dp) ;
+  première rangée sous la barre (`lb_search_browse_rows_align_top` à
+  120 dp du haut du cadre, cadre à 40 dp de l'écran : bas de l'en-tête à
+  160 dp, haut à 136 dp de l'écran, 8 dp sous la barre qui finit à
+  127 dp ; 68 dp, essayé
+  d'abord, plaçait « Streams » et les cartes derrière la barre et sous
+  l'orbe — mesuré à l'écran le 26/12 ; TV restaurée à 147 dp dans
+  `values-sw600dp` et `values-sw540dp`) ;
+  originaux dans `patch/res-tv/lb_search_fragment.xml` et
+  `patch/res-tv/lb_search_bar.xml`, reposés dans `layout-television`,
+  `layout-sw600dp` et `layout-sw540dp` ; idempotent (arbre réparé).
+  Mesures du 26/12 sur le téléphone déverrouillé (Android 16, 1220×2712,
+  520 dpi, portrait forcé par `wm set-ignore-orientation-request true`
+  et rotation verrouillée 0, réglages rendus ensuite) : `lb_results_frame`
+  [0,130][1220,2660] (`fitsSystemWindows` : 130 px de barre d'état en
+  haut, 52 px de gestes en bas), barre [0,218][1220,414], orbe
+  [52,231][221,400], champ [260,225][1168,407], texte [312,280][1168,351]
+  (indice « Énoncez votre recherche » puis « Rechercher » entiers).
+  Échec du premier réglage : à 68 dp, l'en-tête « Streams »
+  [0,272][1220,351] et les cartes [24,392] passaient derrière la barre
+  (qui finit à 414) et sous l'orbe — `lb_search_browse_rows_align_top`
+  ancre le bas de l'en-tête à `cadre + dimen` (130 + 221 = 351). Corrigé
+  à 120 dp (390 px) : « Streams » [0,441][1220,520], soit 8 dp sous la
+  barre ; « Channels » [0,1173], « Games » [0,1777] ; mêmes bornes en
+  paysage (largeur 2582, marge droite 130 px). Saisie « minecraft » au
+  clavier (`mInputShown=true`) : rangées Streams (2), Channels (4), Games (5),
+  dump 106 nœuds, 0 `FATAL EXCEPTION` ; Retour → accueil (`FireTVMainActivity`),
+  second Retour → lanceur ; l'appui sur l'orbe bascule l'écoute (orbe rouge)
+  et l'arrête. Builds : `4b102cd9…` (68 dp) puis `dist/Twouich_v1.0.32.apk`
+  11 328 043 o, SHA-256 `8090546a…` (259 contrôles OK, 84 ✅ `test_apk`),
+  installé par `adb install -r` (21:16, session conservée) ; rejeu à 21:38
+  sur le rebuild identique (commentaires seuls : SHA inchangé) ; campagne
+  dans `DEVICE-JOURNAL.md` § 8.28.
+  Audit unique du 26/12 appliqué : repère écran/cadre corrigé
+  (`mobile_ui.py`, CHANGELOG, EN, README), assertion littérale 120/147 dp
+  dans `test_phone_shell.py` (79 OK), § 8.28 étayé par le rejeu, ligne 8
+  d'`EVOLUTIONS.md` reformulée, `work_clean.log` supprimé.
+- **Page Recherche : contrôles dans le livrable, `patch_phone_search()` dédoublonné
+  (26/12, audit)** : `controles.py` gagne 5 entrées sur l'arbre décodé
+  (`lb_search_fragment.xml` `fitsSystemWindows="true"` ; `lb_search_bar.xml`
+  champ `match_parent` suivi de sa hauteur d'origine ; `values/dimens.xml`
+  ancre 120 dp ; `values-sw600dp` et `values-sw540dp` 147 dp) → 259 contrôles
+  OK. `test_apk.py` gagne 4 contrôles sur l'APK compilé, lus dans
+  `resources.arsc` (`arsc_dimen_dp` : `smallestScreenWidthDp` de
+  `ResTable_type`, dimension complexe décodée) et dans les AXML
+  `lb_search_bar.xml` / `lb_search_fragment.xml` : champ `match_parent` sur
+  `id/lb_search_bar_items` (plus de 600 dp TV), ancre téléphone 120 dp, ancre
+  TV 147 dp (sw540dp, sw600dp), racine `fitsSystemWindows` → 84 ✅. Preuves
+  de morsure : sur `work/decoded`, chaque entrée perturbée (barre TV 600 dp,
+  ancre 68 dp, sw600dp 140 dp, sw540dp 140 dp, racine sans
+  `fitsSystemWindows`) fait échouer `verify()` avec le message nommé, puis
+  restaurée → 259 OK ; sur des copies jetables de l'APK livré, un mutant par
+  contrôle (barre 600 dp dans l'AXML, ancre 68 dp, sw600dp 140 dp,
+  `fitsSystemWindows=false`) fait échouer le contrôle visé (`test_apk.py
+  --apk`, code 1) ; l'APK réel reste 84 ✅. Refactor : helper `_set_attr()`
+  (20 lignes : `(ancien, nouveau[, marque])`, sauté si la marque est déjà
+  dans la balise, `fail` sinon) ; `patch_phone_search()` passe de 108 à
+  71 lignes, `PHONE_SEARCH_FRAGMENT` / `PHONE_SEARCH_BAR` deviennent des
+  locales, les re-vérifications finales redondantes disparaissent. Sortie
+  identique : rebuild 259 contrôles OK, `dist/Twouich_v1.0.32.apk`
+  11 328 043 o, SHA-256 `8090546a…` inchangé ; les 5 fichiers de ressources
+  décodés (2 layouts + 3 dimens) sont identiques octet pour octet à la
+  référence (`sha256sum -c`). `mobile_ui.py` 1 090 lignes, `controles.py`
+  528, `test_apk.py` 1 359. CHANGELOG corrigé ensuite (1 113 → 1 090
+  lignes pour `mobile_ui.py`), miroir EN de `sync-readme.py` à jour et
+  README régénérés ; rebuild après cette correction : SHA `8090546a…`
+  toujours identique (la page Nouveautés embarquée est le gabarit fixe
+  `CHANGELOG_NEW` d'`identite.py`, pas `CHANGELOG-twouich.md`) et
+  comparaison des 2 249 entrées de l'APK : aucune différence.
+  `test_apk.py` documente les 4 contrôles dans son en-tête. Contrôles :
+  `test_phone_shell.py` 79 OK, `test_apk.py` 84 ✅, `test_sync_readme.py`
+  29 OK, `sync-readme --check` OK, `run_tests.py --check` OK,
+  `check-secrets` 158 fichiers/0 secret, `check-dist.sh` simulation 6/6 ;
+  `run_tests.py --scope ci` 19/19 (un passage intermédiaire a vu
+  `test_device_ui.sh` échouer en section IME avec le double `fake-adb` ;
+  relancé isolé : 99/99, puis portée ci complète : 19/19). Réinstallé
+  par `adb install -r` (21:59:19, session et `firstInstallTime`
+  conservés) ; le téléphone s'est reverrouillé à 22:00, puis
+  déverrouillé par l'utilisateur : rejeu à l'écran le 26/12 vers 22:26
+  sur ce build (même SHA) — cadre [0,130][1220,2660], barre
+  [0,218][1220,414], en-têtes « Streams » [0,441][1220,520],
+  « Channels » [0,1173][1220,1252], « Games » [0,1777][1220,1856],
+  saisie « minecraft » (clavier ouvert, 11 titres, 0 `FATAL EXCEPTION`),
+  Retour → accueil → lanceur (§ 8.28).
+- **Tests** : `test_phone_shell.py` (arbre factice : layout, palette, marges,
+  page Recherche, restauration TV, idempotence, réparation d'une surcouche TV) 79 OK,
+  `test_sync_readme.py` 29 OK, ajoutés à `tests.txt` (25 entrées,
+  22 fichiers) ; `test_apk.py` 84 ✅ ; `test_smali_branches.py` 89/89 ;
+  chemins 83/83 ; Vaft 20/20 ; update 15/15 sans arbre décodé ; portée ci
+  19/19 ; portée local 2/2 (`ALLOW_UPDATE_JSON_LAG=1`) ; `test_brand` OK ;
+  `sync-readme --check` OK ; `check-secrets` 158 fichiers, 0 secret ;
+  `check-dist.sh` simulation 6/6 signatures valides.
+  `dist/Twouich_v1.0.32.apk` : 11 328 043 o, SHA-256 `8090546a…` (rebuild
+  page Recherche, rangées à 120 dp).
 
 ## v1.0.31 — 11 décembre 2026 : dernière release de maintenance
 

@@ -31,6 +31,7 @@ from patchlib.common import fail
 from patchlib.greffon import *
 from patchlib.identite import *
 from patchlib.telephone import *
+from patchlib.mobile_ui import *
 from patchlib.telephone import _normalize_phone_on_resume
 
 
@@ -89,7 +90,9 @@ def main() -> int:
     patch_smartphone_headers(decoded)
     patch_phone_login(decoded, here)
     patch_smartphone_tap(decoded)
-    patch_smartphone_navigation(decoded, here)
+    patch_phone_shell(decoded, here)
+    patch_phone_search(decoded, here)
+    patch_smartphone_navigation(decoded)
     patch_phone_cards(decoded, here)
     patch_phone_channel(decoded, here)
     # Le PiP AVANT les surfaces : sa vue doit exister pour recevoir le fond

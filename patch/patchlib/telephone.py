@@ -1,6 +1,8 @@
-"""Etape telephone : lecteur empile 16:9, chat, retour et clavier, PiP,
-cartes, navigation tactile et ecran de chaine. L'empreinte des greffes
-vit ici : elle est ecrite par patch_smartphone_ux et lue par les controles."""
+"""Etape telephone : lecteur empile 16:9, chat, retour et clavier, PiP.
+La peau telephone (coquille, cartes, ecran de chaine, panneaux du lecteur,
+navigation tactile) vit dans mobile_ui.py. L'empreinte des greffes de
+l'editeur vit ici : elle est ecrite par patch_smartphone_ux et lue par les
+controles."""
 
 from __future__ import annotations
 
@@ -13,6 +15,7 @@ from patchlib.constants import *
 from patchlib.common import *
 
 from patchlib.greffon import install_early_channel_capture
+from patchlib.mobile_ui import install_tv_layout
 
 # Etat mutable : ecrit par patch_smartphone_ux, lu par controles.verifier.
 GREFFE_FINGERPRINT = ""
@@ -157,6 +160,13 @@ def use_tv_interface_guard(text: str) -> tuple[str, int]:
     Freebox : un televiseur 1080p en 320 dpi declare 540 dp, donc la disposition
     telephone s'appliquait a la TV. Les quatre passent maintenant par la methode
     dediee — une seule source de verite, verifiee par l'invariant ci-dessous.
+
+    Deux formes sont reconnues : la garde qui lit `smallestScreenWidthDp` (le
+    bloc de lecture est remplace par l'appel) et la directive
+    `# twouich-garde-tv:<label>` des gabarits qui ne lisent plus la
+    configuration (twouichPhoneChatTint : la directive est remplacee par
+    l'appel + `if-nez v2, <label>`, la garde devient la premiere instruction,
+    aucune ligne morte avant elle). Une directive sans etiquette echoue.
     """
     rows = text.split(TV_NL)
     out: list[str] = []
@@ -164,6 +174,22 @@ def use_tv_interface_guard(text: str) -> tuple[str, int]:
     index = 0
     while index < len(rows):
         row = rows[index]
+        # Directive de garde sans lecture de dp : `# twouich-garde-tv:<label>`
+        # est remplacee par l'appel twouichTvInterface() + if-nez v2,<label>.
+        # Une directive sans etiquette echoue ici (pas de build muet) ; si la
+        # directive disparaissait du gabarit, l'invariant write_player
+        # (`smallestScreenWidthDp:I` compte alors 0) echouerait lui aussi.
+        directive = row.strip()
+        if directive.startswith("# twouich-garde-tv"):
+            label = directive[len("# twouich-garde-tv"):].strip()
+            if not label.startswith(":"):
+                fail("directive # twouich-garde-tv sans etiquette dans un gabarit "
+                     "(attendu : # twouich-garde-tv::label)")
+            out.extend(TV_INTERFACE_ROWS)
+            out.append("    if-nez v2, " + label)
+            changed += 1
+            index += 1
+            continue
         if row.startswith("    iget ") and "smallestScreenWidthDp:I" in row:
             k = index + 1
             guard = [row]
@@ -192,6 +218,80 @@ def use_tv_interface_guard(text: str) -> tuple[str, int]:
         out.append(row)
         index += 1
     return TV_NL.join(out), changed
+
+# Crochets « peau du chat » : marqueurs communs à PlayerActivity.R0() / H0()
+# (posés par _hook_chat_tint_after_paints dans le point d'écriture unique du
+# lecteur) et à PlayerActivity$H.w() / $K.h() (crochets de patch_smartphone_ux).
+# L'appel du helper sort immédiatement sur TV : la garde TV reste intacte.
+TINT_HOOK_BEGIN = "    # [Twouich] peau telephone du fond du chat — debut\n"
+TINT_HOOK_FINISH = "    # [Twouich] peau telephone du fond du chat — fin\n"
+TINT_HOOK_PLAYER_CALL = (
+    "    invoke-virtual {p0}, Lcom/s0und/s0undtv/activities/PlayerActivity;"
+    "->twouichPhoneChatTint()V\n")
+
+def tint_hook(call: str) -> str:
+    """Bloc de crochet « peau du chat » : marqueurs debut/fin autour de l'appel.
+
+    Seul constructeur des blocs : le crochet generique (R0()/H0()) et ceux de
+    $H.w()/$K.h() (patch_smartphone_ux) passent tous par ici.
+    """
+    return TINT_HOOK_BEGIN + call + TINT_HOOK_FINISH
+
+def strip_tint_hooks(body: str, where: str) -> str:
+    """Retire TOUS les blocs de crochet « peau du chat » d'un corps de methode.
+
+    Boucle : une methode peut en porter plusieurs (H0() en a deux, un par
+    return-void) ; sans boucle, une deuxieme passe sur le meme arbre n'en
+    retirait qu'un et en reposait deux (2, puis 3, puis 4 appels, mesure par
+    l'audit du 27/12). Un appel twouichPhoneChatTint() reste hors marqueur est
+    une modification etrangere : fail() plutot qu'empiler un crochet.
+    """
+    while TINT_HOOK_BEGIN in body:
+        b = body.index(TINT_HOOK_BEGIN)
+        f = body.find(TINT_HOOK_FINISH, b)
+        if f < 0:
+            fail(f"{where} : marqueur de fin du crochet peau du chat absent")
+        body = body[:b] + body[f + len(TINT_HOOK_FINISH):]
+    if "twouichPhoneChatTint()V" in body:
+        fail(f"{where} déjà modifié hors marqueur Twouich")
+    return body
+
+def _hook_chat_tint_after_paints(text: str) -> tuple[str, int]:
+    """Pose/retire le crochet twouichPhoneChatTint() dans PlayerActivity.R0() et H0().
+
+    R0() (raccourci « chat background opacity » : bouton « Opacité du chat » et
+    a1() pswitch_0) repeint E avec la couleur TV L2[0] — ou k.d — après avoir
+    avancé K2 ; H0() (appelé par L0() en fin de onCreate) fait de même au
+    démarrage. Sans crochet, revenir à 60 % en Default laissait le voile TV noir
+    (#5e000000 sur fond de fenêtre noir = (0,0,0)) au lieu de la peau #18181b
+    (mesuré sur le téléphone le 27/12/2026). Le crochet est idempotent (mêmes
+    marqueurs et mêmes helpers tint_hook()/strip_tint_hooks() que $H.w()/$K.h()) :
+    retiré puis reposé à chaque écriture du lecteur. R0() n'a qu'un return-void ;
+    H0() en a deux (branche Default -> L2[0], autre -> k.d), tous deux
+    crochetés. Sur TV, twouichPhoneChatTint() sort tout de suite (garde
+    twouichTvInterface) : aucun effet côté TV.
+    """
+    changed = 0
+    for signature, every_return in ((".method private R0()V\n", False),
+                                    (".method private H0()V\n", True)):
+        name = signature.split()[2]
+        start = text.find(signature)
+        if start < 0:
+            fail(f"{name} introuvable (fond du chat)")
+        end = text.find(".end method", start)
+        if end < 0:
+            fail(f"fin de {name} introuvable (fond du chat)")
+        body = strip_tint_hooks(text[start:end], name)
+        returns = body.count("    return-void\n")
+        if returns < 1 or (not every_return and returns != 1):
+            fail(f"ancre de {name} introuvable (fond du chat)")
+        hook = tint_hook(TINT_HOOK_PLAYER_CALL)
+        new_body = body.replace("    return-void\n", hook + "    return-void\n")
+        new_text = text[:start] + new_body + text[end:]
+        if new_text != text:
+            changed += 1
+            text = new_text
+    return text, changed
 
 def _patch_playback_calls(text: str) -> tuple[str, int]:
     """Branche le service de premier plan sur la vie du lecteur (demarrage/arret).
@@ -286,37 +386,6 @@ def patch_smartphone_features(decoded: pathlib.Path) -> int:
     else:
         log(f"déjà appliqué : {feature_count} uses-feature sont optionnelles")
     return feature_count
-
-def install_tv_layout(decoded: pathlib.Path, here: pathlib.Path, name: str) -> None:
-    """Pose la version TV d'origine d'un layout reecrit par le mode telephone.
-
-    L'amont ne livre QU'UNE configuration de ces layouts : un televiseur qui ne
-    declare pas sw600dp gonfle donc `layout/` — mesure sur la Freebox Pop
-    (1920x1080 en 320 dpi = 540 dp), ou la barre de navigation telephone
-    s'affichait sur le televiseur. Trois qualifiers portent la version d'origine :
-    « television » (mode declare par le systeme), sw600dp (TV 4K, tablettes) et
-    sw540dp (le cas Freebox, garde du premier correctif).
-
-    La source est VERSIONNEE (patch/res-tv/) : une copie faite depuis le layout
-    de base finirait par recopier la greffe telephone sur la TV, et un arbre de
-    travail deja patche ne redeviendrait jamais vierge.
-    """
-    source = here / "res-tv" / name
-    if not source.is_file():
-        fail(f"layout TV de reference absent : {source}")
-    text = source.read_text(encoding="utf-8").replace(chr(13) + chr(10), chr(10))
-    if "twouich" in text:
-        fail(f"le layout TV de reference {name} porte une greffe telephone")
-    for qualifier in ("layout-television", "layout-sw600dp", "layout-sw540dp"):
-        destination = decoded / "res" / qualifier / name
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        current = ""
-        if destination.is_file():
-            current = destination.read_text(encoding="utf-8").replace(
-                chr(13) + chr(10), chr(10))
-        if current != text:
-            destination.write_text(text, encoding="utf-8", newline=chr(10))
-            log(f"layout TV restaure : res/{qualifier}/{name}")
 
 def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
     """Installe une variante tactile du lecteur sans dégrader l'interface TV.
@@ -419,6 +488,22 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
     rewritten, send_count = re.subn(send_pattern, send_new, rewritten, count=1)
     if send_count != 1:
         fail("SendMessageWindow absent du layout lecteur smartphone")
+    # Panneau d'émoticônes du chat, au-dessus du compositeur (téléphone seul :
+    # inclus à la suite de la saisie, absent des variantes TV). Il vit dans son
+    # propre layout pour ne pas dépendre de la hauteur résolue de
+    # SendMessageWindow (fixée par twouichPhoneStackedLayout à la hauteur
+    # mesurée du compositeur, la saisie seule). Ancrée en bas de l'écran comme
+    # le clavier de Twitch mobile : à l'ouverture, EmotePicker remonte la
+    # saisie au-dessus d'elle (marge basse) et raccourcit le chat d'autant.
+    emote_include = (
+        '\n    <include layout="@layout/twouich_emote_panel"'
+        ' android:layout_width="match_parent" android:layout_height="232dp"'
+        ' android:layout_alignParentBottom="true" />'
+    )
+    if "@layout/twouich_emote_panel" not in rewritten:
+        if send_new not in rewritten:
+            fail("compositeur téléphone introuvable pour ancrer le panneau d'émoticônes")
+        rewritten = rewritten.replace(send_new, send_new + emote_include, 1)
     if rewritten != source:
         phone.write_text(rewritten, encoding="utf-8")
         log("smartphone : chat principal large, visible et ancré en bas")
@@ -437,6 +522,11 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
         fail(f"layout téléphone de saisie absent : {phone_layout_source}")
     phone_layout.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(phone_layout_source, phone_layout)
+    emote_panel_source = here / "res" / "layout" / "twouich_emote_panel.xml"
+    emote_panel = decoded / "res" / "layout" / "twouich_emote_panel.xml"
+    if not emote_panel_source.is_file():
+        fail(f"panneau d'émoticônes téléphone absent : {emote_panel_source}")
+    shutil.copy2(emote_panel_source, emote_panel)
     send_drawable_source = here / "res" / "drawable" / "twouich_ic_send.xml"
     send_drawable = decoded / "res" / "drawable" / "twouich_ic_send.xml"
     if not send_drawable_source.is_file():
@@ -453,6 +543,34 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
     watch.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(watch_source, watch)
     log("copié : PhoneLayoutWatch.smali")
+    picker_source = (here / "smali" / "com" / "twouich" / "phone"
+                     / "EmotePicker.smali")
+    if not picker_source.is_file():
+        fail(f"sélecteur d'émoticônes absent : {picker_source}")
+    picker = (decoded / "smali_classes2" / "com" / "twouich" / "phone"
+              / "EmotePicker.smali")
+    shutil.copy2(picker_source, picker)
+    log("copié : EmotePicker.smali")
+    # Panneau « Récompenses » (points de chaîne, récompenses, série) et
+    # écouteur du bouton Pause du chat : classes téléphone seulement.
+    for extra_name in ("ChannelRewards.smali", "ChatPauseClick.smali",
+                       "ChatOptionClick.smali"):
+        extra_source = (here / "smali" / "com" / "twouich" / "phone"
+                        / extra_name)
+        if not extra_source.is_file():
+            fail(f"classe téléphone absente : {extra_source}")
+        extra_target = (decoded / "smali_classes2" / "com" / "twouich"
+                        / "phone" / extra_name)
+        shutil.copy2(extra_source, extra_target)
+        log(f"copié : {extra_name}")
+    for icon_name in ("twouich_ic_points.xml", "twouich_ic_pause_chat.xml",
+                      "twouich_ic_chat_bg.xml", "twouich_ic_chat_opacity.xml"):
+        icon_source = here / "res" / "drawable" / icon_name
+        if not icon_source.is_file():
+            fail(f"icône téléphone absente : {icon_source}")
+        shutil.copy2(icon_source, decoded / "res" / "drawable" / icon_name)
+    log("copié : twouich_ic_points.xml, twouich_ic_pause_chat.xml, "
+        "twouich_ic_chat_bg.xml, twouich_ic_chat_opacity.xml")
 
     player_smali = decoded / "smali/com/s0und/s0undtv/activities/PlayerActivity.smali"
     if not player_smali.is_file():
@@ -475,6 +593,72 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
     invoke-direct {v2, p0, v1}, Ly6/i0;-><init>(Lcom/s0und/s0undtv/activities/PlayerActivity;Ljava/lang/String;)V
     invoke-static {v2}, Lx1/a;->a(Lx1/a$c;)V
     :twouich_chat_send_done
+    return-void
+.end method
+"""
+    emote_methods = """
+.method public twouichPhoneToggleEmotes(Landroid/view/View;)V
+    .locals 1
+    invoke-static {p0}, Lcom/twouich/phone/EmotePicker;->toggle(Landroid/app/Activity;)V
+    return-void
+.end method
+
+.method public twouichPhoneEmotes()Ljava/util/Map;
+    .locals 3
+    const/4 v0, 0x0
+    :try_start_0
+    invoke-virtual {p0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->w2()LG6/i;
+    move-result-object v1
+    if-eqz v1, :twouich_phone_emotes_done
+    invoke-virtual {v1}, LG6/i;->e()LA6/g;
+    move-result-object v1
+    if-eqz v1, :twouich_phone_emotes_done
+    invoke-virtual {v1}, LA6/g;->twouichEmotes()Ljava/util/Map;
+    move-result-object v0
+    :try_end_0
+    .catch Ljava/lang/Exception; {:try_start_0 .. :try_end_0} :catch_0
+    :twouich_phone_emotes_done
+    return-object v0
+    :catch_0
+    move-exception v1
+    return-object v0
+.end method
+"""
+    # Récompenses de chaîne + pause du chat : méthodes publiques du lecteur
+    # (bouton du compositeur et bouton ajouté à la grille des options).
+    reward_methods = """
+.method public twouichPhoneToggleRewards(Landroid/view/View;)V
+    .locals 0
+    invoke-static {p0}, Lcom/twouich/phone/ChannelRewards;->open(Landroid/app/Activity;)V
+    return-void
+.end method
+
+.method public twouichPhoneToggleChatPause()V
+    .locals 0
+    # Bascule d'origine du raccourci TV : pause/reprise + message dans le chat.
+    invoke-virtual {p0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->x1()V
+    return-void
+.end method
+
+.method public twouichPhoneCycleChatBackground()V
+    .locals 0
+    # Raccourci TV « change chat background color » : Q0() cycle Default,
+    # Grey, Black puis repeint le chat ; la teinte téléphone normalise ensuite
+    # (peau #18181b pour Default + opacité par défaut, sinon rendu TV).
+    invoke-virtual {p0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->Q0()V
+    invoke-virtual {p0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichPhoneChatTint()V
+    return-void
+.end method
+
+.method public twouichPhoneCycleChatOpacity()V
+    .locals 0
+    # Raccourci TV « chat background opacity » : R0() passe à la valeur
+    # suivante (0..100 %) et applique la couleur de fond et de bulle. La
+    # teinte téléphone reprend ensuite la main : revenir à 60 % en Default
+    # repose la peau #18181b au lieu du voile TV L2[0] (mesure du 27/12 :
+    # sans cet appel, le cycle d'opacité détruisait la peau).
+    invoke-direct {p0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->R0()V
+    invoke-virtual {p0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichPhoneChatTint()V
     return-void
 .end method
 """
@@ -513,6 +697,30 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
     if ".method public twouichPhoneSendChatMessage(Landroid/view/View;)V" not in player_text:
         player_text = player_text.rstrip() + "\n" + send_method.strip() + "\n"
         send_added = True
+    # Sélecteur d'émoticônes : deux méthodes publiques du lecteur (bouton du
+    # compositeur et lecture des cartes d'émoticônes du chat). Chacune est
+    # reposée séparément pour réparer un arbre qui n'aurait reçu que l'une.
+    emote_added = False
+    if ".method public twouichPhoneToggleEmotes(Landroid/view/View;)V" not in player_text:
+        start = emote_methods.index(".method public twouichPhoneToggleEmotes(")
+        end = emote_methods.index(".method public twouichPhoneEmotes()")
+        player_text = player_text.rstrip() + "\n" + emote_methods[start:end].strip() + "\n"
+        emote_added = True
+    if ".method public twouichPhoneEmotes()Ljava/util/Map;" not in player_text:
+        start = emote_methods.index(".method public twouichPhoneEmotes()")
+        player_text = player_text.rstrip() + "\n" + emote_methods[start:].strip() + "\n"
+        emote_added = True
+    # Pause du chat et panneau Récompenses : chacune est reposée séparément.
+    reward_added = False
+    if ".method public twouichPhoneToggleRewards(Landroid/view/View;)V" not in player_text:
+        start = reward_methods.index(".method public twouichPhoneToggleRewards(")
+        end = reward_methods.index(".method public twouichPhoneToggleChatPause()")
+        player_text = player_text.rstrip() + "\n" + reward_methods[start:end].strip() + "\n"
+        reward_added = True
+    if ".method public twouichPhoneToggleChatPause()V" not in player_text:
+        start = reward_methods.index(".method public twouichPhoneToggleChatPause()")
+        player_text = player_text.rstrip() + "\n" + reward_methods[start:].strip() + "\n"
+        reward_added = True
 
     def write_player(final: str) -> None:
         """Ecrit le smali du lecteur : point unique de la source TV.
@@ -544,6 +752,7 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
             ".method private twouichPhoneView(Ljava/lang/String;)Landroid/view/View;",
             ".method private twouichPhoneWindow()V",
             ".method private twouichPhoneControlsAttach()V",
+            ".method private twouichPhoneAttachChatControl(Landroid/view/View;)V",
             ".method public twouichPhoneToggleControls(Landroid/view/View;)V",
             ".method public twouichPhoneRelayout()V",
         ):
@@ -561,9 +770,16 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
                 fail("appel I2() du lecteur introuvable pour rétablir les barres téléphone")
             final = final.replace(PHONE_WINDOW_CALL_ANCHOR,
                                   PHONE_WINDOW_CALL_ANCHOR + PHONE_WINDOW_CALL, 1)
-        if final.count("smallestScreenWidthDp:I") != 1:
-            fail("le seuil de dp garde encore l'interface ailleurs que dans "
-                 "twouichTvInterface : le mode TV ne serait plus fiable")
+        # Fond du chat : R0() (opacité) et H0() (thème du démarrage) peignent E
+        # avec la couleur TV ; crochet idempotent dans le fichier réellement
+        # écrit, avant chaque return-void (TV : le helper sort aussitôt).
+        final, tint_hooks = _hook_chat_tint_after_paints(final)
+        guard_count = final.count("smallestScreenWidthDp:I")
+        if guard_count != 1:
+            fail(f"garde d'interface : {guard_count} seuil(s) de dp dans le lecteur "
+                 "au lieu d'un seul (celui de twouichTvInterface) — soit la "
+                 "reecriture use_tv_interface_guard() n'a pas couvert le lecteur, "
+                 "soit la directive # twouich-garde-tv::label du gabarit a disparu")
         # La chaine doit etre connue avant la premiere playlist, donc avant
         # tout acces reseau du lecteur : capture posee ici, dans le point
         # d'ecriture unique (elle survit aux rebuilds et reste idempotente).
@@ -572,6 +788,9 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
         if lowered:
             log(f"lecteur : {lowered} garde(s) d'interface ramenee(s) au mode "
                 "systeme (mode TV, plus de seuil de dp)")
+        if tint_hooks:
+            log("chat : fond par défaut téléphone conservé après l'opacité et le thème "
+                "(PlayerActivity.R0, H0)")
 
     player_methods = r'''
 
@@ -643,6 +862,99 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
     return-void
 .end method
 
+.method public twouichPhoneChatTint()V
+    .locals 6
+    # Téléphone seulement : la garde est le PREMIER test de la méthode, sans
+    # lecture de configuration avant elle (ni sur TV ni sur téléphone).
+    # Appelée aussi par les crochets amont ($H.w(), $K.h(), R0(), H0()), qui
+    # tournent sur TV : sur TV le helper sort tout de suite, rendu d'origine
+    # intact. Le gabarit porte la directive ci-dessous, réécrite en appel
+    # twouichTvInterface() + if-nez par use_tv_interface_guard() ; si la
+    # réécriture ne s'appliquait pas, l'invariant du build échouerait.
+    # twouich-garde-tv:tw_phone_tint_done
+    # Fond du chat téléphone, aligné sur les options TV (prefs_chat_background
+    # lu dans u2, pref_chat_background_opacity lu dans K2/L2) :
+    #   Black  -> #FF000000 (raccourci TV Q0) ;
+    #   Grey   -> drawable TV k.d (k;->d) ;
+    #   Default + opacité par défaut (PERC_60, ordinal 6) -> peau téléphone
+    #     arrondie twouich_phone_chat_bg (aspect actuel conservé) ;
+    #   Default + autre opacité -> couleur TV L2[0].
+    # Appelée par l'épilogue de twouichPhoneStackedLayout, par le bouton
+    # Fond du chat et par les crochets du thème amont (PlayerActivity$H.w(),
+    # PlayerActivity$K.h()).
+    # if-eqz : on sort quand E est ABSENT (nul). Un if-nez ici sautait sur E
+    # non nul, donc le helper ne peignait jamais rien (mesure du 27/12 :
+    # trace « tint E null » sur chaque appel, fond reste noir).
+    iget-object v0, p0, Lcom/s0und/s0undtv/activities/PlayerActivity;->E:Lcom/s0und/s0undtv/chat/ChatRecyclerView;
+    if-eqz v0, :tw_phone_tint_done
+    # if-eqz : u2 absent -> chemin par défaut (K2). Un if-nez sautait dès que
+    # u2 existait et rendait les branches Black/Grey inatteignables.
+    iget-object v1, p0, Lcom/s0und/s0undtv/activities/PlayerActivity;->u2:Ljava/lang/String;
+    if-eqz v1, :tw_phone_tint_default
+    const-string v2, "Black"
+    invoke-virtual {v1, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v2
+    if-eqz v2, :tw_phone_tint_not_black
+    const/high16 v2, -0x1000000
+    invoke-virtual {v0, v2}, Landroid/view/View;->setBackgroundColor(I)V
+    return-void
+    :tw_phone_tint_not_black
+    const-string v2, "Grey"
+    invoke-virtual {v1, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v2
+    if-eqz v2, :tw_phone_tint_default
+    invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+    move-result-object v1
+    sget v2, Lcom/s0und/s0undtv/k;->d:I
+    invoke-virtual {v1, v2}, Landroid/content/res/Resources;->getDrawable(I)Landroid/graphics/drawable/Drawable;
+    move-result-object v1
+    if-eqz v1, :tw_phone_tint_done
+    invoke-virtual {v0, v1}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
+    return-void
+    :tw_phone_tint_default
+    iget-object v1, p0, Lcom/s0und/s0undtv/activities/PlayerActivity;->K2:LP6/d$d;
+    if-eqz v1, :tw_phone_tint_skin
+    invoke-virtual {v1}, LP6/d$d;->ordinal()I
+    move-result v1
+    const/4 v2, 0x6
+    if-eq v1, v2, :tw_phone_tint_skin
+    iget-object v1, p0, Lcom/s0und/s0undtv/activities/PlayerActivity;->L2:[I
+    if-eqz v1, :tw_phone_tint_l2_build
+    array-length v2, v1
+    if-lez v2, :tw_phone_tint_l2_build
+    goto :tw_phone_tint_l2_ok
+    :tw_phone_tint_l2_build
+    iget-object v1, p0, Lcom/s0und/s0undtv/activities/PlayerActivity;->K2:LP6/d$d;
+    if-eqz v1, :tw_phone_tint_done
+    invoke-static {v1}, LP6/d;->b(LP6/d$d;)[I
+    move-result-object v1
+    if-eqz v1, :tw_phone_tint_done
+    :tw_phone_tint_l2_ok
+    const/4 v2, 0x0
+    aget v1, v1, v2
+    invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+    move-result-object v2
+    invoke-virtual {v2, v1}, Landroid/content/res/Resources;->getColor(I)I
+    move-result v1
+    invoke-virtual {v0, v1}, Landroid/view/View;->setBackgroundColor(I)V
+    return-void
+    :tw_phone_tint_skin
+    invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+    move-result-object v1
+    const-string v2, "twouich_phone_chat_bg"
+    const-string v3, "drawable"
+    const-string v4, "com.s0und.s0undtv"
+    invoke-virtual {v1, v2, v3, v4}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+    move-result v2
+    if-eqz v2, :tw_phone_tint_done
+    invoke-virtual {v1, v2}, Landroid/content/res/Resources;->getDrawable(I)Landroid/graphics/drawable/Drawable;
+    move-result-object v1
+    if-eqz v1, :tw_phone_tint_done
+    invoke-virtual {v0, v1}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
+    :tw_phone_tint_done
+    return-void
+.end method
+
 .method private twouichPhoneStackedLayout()V
     .locals 12
 ''' + PHONE_PIP_GUARD + r'''
@@ -653,6 +965,10 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
     iget v1, v1, Landroid/content/res/Configuration;->smallestScreenWidthDp:I
     const/16 v2, 0x258
     if-ge v1, v2, :return_phone_layout
+
+    # Lecteur téléphone seulement (le retour TV ci-dessus est déjà pris) :
+    # contexte du registre d'émotes natives Twitch du sélecteur.
+    invoke-static {p0}, Lcom/twouich/phone/EmotePicker;->setContext(Landroid/content/Context;)V
 
     const-string v1, "ExoPlayer"
     invoke-direct {p0, v1}, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichPhoneId(Ljava/lang/String;)I
@@ -832,19 +1148,10 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
     # exactement (0,0,0), meme avec un drawable rouge dans le layout.
     # twouichPhoneId resout des ID (`R.id`) : pour un drawable il faut le type
     # « drawable », sinon l'identifiant rend 0 et rien ne se pose.
-    invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
-    move-result-object v0
-    const-string v1, "twouich_phone_chat_bg"
-    const-string v2, "drawable"
-    const-string v3, "com.s0und.s0undtv"
-    invoke-virtual {v0, v1, v2, v3}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
-    move-result v1
-    if-eqz v1, :twouich_phone_chat_bg_ready
-    invoke-virtual {v0, v1}, Landroid/content/res/Resources;->getDrawable(I)Landroid/graphics/drawable/Drawable;
-    move-result-object v1
-    if-eqz v1, :twouich_phone_chat_bg_ready
-    invoke-virtual {v5, v1}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
-    :twouich_phone_chat_bg_ready
+    # Fond du chat : peau téléphone par défaut, sinon options TV (Grey, Black,
+    # opacité 0..100 %) — helper twouichPhoneChatTint, commun au bouton
+    # Fond du chat et à cet épilogue (rotation, clavier, reprise).
+    invoke-virtual {p0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichPhoneChatTint()V
     # Veille de disposition : la rotation arrive AVANT la re-mesure de l'arbre.
     # Mesure du 06/10 sur le Xiaomi : en passant de portrait en paysage en cours
     # de lecture, la branche portrait s'appliquait avec la largeur perimee —
@@ -927,6 +1234,12 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
     iput v3, v0, Landroid/view/ViewGroup$LayoutParams;->height:I
     invoke-virtual {v5, v0}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
     :twouich_phone_ime_ready
+    # Panneau d'émoticônes resté ouvert pendant la réapplication (rotation,
+    # clavier, reprise) : la géométrie vient d'être reposée SANS lui. Il reprend
+    # la largeur de la saisie et la saisie + le chat lui laissent sa hauteur,
+    # pour ne jamais le laisser recouvrir la saisie. Téléphone seulement (cet
+    # épilogue est déjà derrière la garde < 600 dp).
+    invoke-static {p0}, Lcom/twouich/phone/EmotePicker;->reapply(Landroid/app/Activity;)V
 :return_phone_layout
     return-void
 .end method
@@ -1065,7 +1378,169 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
     invoke-virtual {v1, v0, v2}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
     const/16 v2, 0x8
     invoke-virtual {v0, v2}, Landroid/view/View;->setVisibility(I)V
+    # Ajoute le bouton « Pause du chat » à la grille, téléphone seulement.
+    invoke-direct {p0, v0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichPhoneAttachChatControl(Landroid/view/View;)V
     :phone_controls_done
+    return-void
+.end method
+
+
+.method private twouichPhoneAttachChatControl(Landroid/view/View;)V
+    .locals 9
+    # Bouton Pause du chat ajouté à la ButtonGrid amont, à l'exécution : les
+    # ressources partagées avec la TV ne changent pas. La grille est un
+    # GridLayout de 7 colonnes ; avec le bouton masqué PreviewAudio, le nôtre
+    # est le 15e enfant et occupe donc la 3e rangée.
+    if-eqz p1, :tw_pause_done
+    instance-of v0, p1, Landroid/widget/GridLayout;
+    if-eqz v0, :tw_pause_done
+    move-object v3, p1
+    check-cast v3, Landroid/widget/GridLayout;
+    const-string v0, "twouich_pause_chat"
+    invoke-virtual {p1, v0}, Landroid/view/View;->findViewWithTag(Ljava/lang/Object;)Landroid/view/View;
+    move-result-object v0
+    # if-nez : bouton déjà posé (v0 != null), on sort.
+    if-nez v0, :tw_pause_done
+    new-instance v0, Landroid/widget/ImageButton;
+    invoke-direct {v0, p0}, Landroid/widget/ImageButton;-><init>(Landroid/content/Context;)V
+    const-string v1, "twouich_pause_chat"
+    invoke-virtual {v0, v1}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
+    const-string v1, "Pause du chat"
+    invoke-virtual {v0, v1}, Landroid/view/View;->setContentDescription(Ljava/lang/CharSequence;)V
+    invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+    move-result-object v1
+    const-string v2, "drawable"
+    const-string v4, "com.s0und.s0undtv"
+    const-string v5, "playerbutton_selector"
+    invoke-virtual {v1, v5, v2, v4}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+    move-result v5
+    if-eqz v5, :tw_pause_no_bg
+    invoke-virtual {v0, v5}, Landroid/widget/ImageView;->setBackgroundResource(I)V
+    :tw_pause_no_bg
+    const-string v5, "twouich_ic_pause_chat"
+    invoke-virtual {v1, v5, v2, v4}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+    move-result v5
+    if-eqz v5, :tw_pause_no_icon
+    invoke-virtual {v0, v5}, Landroid/widget/ImageView;->setImageResource(I)V
+    :tw_pause_no_icon
+    sget-object v5, Landroid/widget/ImageView$ScaleType;->FIT_CENTER:Landroid/widget/ImageView$ScaleType;
+    invoke-virtual {v0, v5}, Landroid/widget/ImageView;->setScaleType(Landroid/widget/ImageView$ScaleType;)V
+    invoke-virtual {v1}, Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;
+    move-result-object v1
+    iget v1, v1, Landroid/util/DisplayMetrics;->density:F
+    const/high16 v5, 0x42200000    # 40.0f
+    mul-float/2addr v1, v5
+    float-to-int v1, v1
+    new-instance v2, Landroid/widget/GridLayout$LayoutParams;
+    invoke-direct {v2}, Landroid/widget/GridLayout$LayoutParams;-><init>()V
+    iput v1, v2, Landroid/view/ViewGroup$LayoutParams;->width:I
+    iput v1, v2, Landroid/view/ViewGroup$LayoutParams;->height:I
+    invoke-virtual {v3, v0, v2}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+    # La grille compte 15 enfants (dont PreviewAudio masqué) : 3 rangées.
+    # Sa hauteur allouée (2 rangées) est agrandie pour que le bouton reste vu.
+    invoke-virtual {v3}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup$LayoutParams;
+    move-result-object v2
+    if-eqz v2, :tw_pause_no_grow
+    const/4 v4, 0x3
+    mul-int/2addr v1, v4
+    iput v1, v2, Landroid/view/ViewGroup$LayoutParams;->height:I
+    invoke-virtual {v3, v2}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
+    :tw_pause_no_grow
+    new-instance v1, Lcom/twouich/phone/ChatPauseClick;
+    invoke-direct {v1, p0}, Lcom/twouich/phone/ChatPauseClick;-><init>(Lcom/s0und/s0undtv/activities/PlayerActivity;)V
+    invoke-virtual {v0, v1}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    # Bouton « Fond du chat » : 16e enfant de la grille (3e rangée, 2e colonne),
+    # même raccourci TV que Q0() : Default -> Grey -> Black -> Default.
+    const-string v0, "twouich_chat_bg"
+    invoke-virtual {p1, v0}, Landroid/view/View;->findViewWithTag(Ljava/lang/Object;)Landroid/view/View;
+    move-result-object v0
+    if-nez v0, :tw_bg_done
+    new-instance v0, Landroid/widget/ImageButton;
+    invoke-direct {v0, p0}, Landroid/widget/ImageButton;-><init>(Landroid/content/Context;)V
+    const-string v1, "twouich_chat_bg"
+    invoke-virtual {v0, v1}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
+    const-string v1, "Fond du chat"
+    invoke-virtual {v0, v1}, Landroid/view/View;->setContentDescription(Ljava/lang/CharSequence;)V
+    invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+    move-result-object v1
+    const-string v2, "drawable"
+    const-string v4, "com.s0und.s0undtv"
+    const-string v5, "playerbutton_selector"
+    invoke-virtual {v1, v5, v2, v4}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+    move-result v5
+    if-eqz v5, :tw_bg_no_bg
+    invoke-virtual {v0, v5}, Landroid/widget/ImageView;->setBackgroundResource(I)V
+    :tw_bg_no_bg
+    const-string v5, "twouich_ic_chat_bg"
+    invoke-virtual {v1, v5, v2, v4}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+    move-result v5
+    if-eqz v5, :tw_bg_no_icon
+    invoke-virtual {v0, v5}, Landroid/widget/ImageView;->setImageResource(I)V
+    :tw_bg_no_icon
+    sget-object v5, Landroid/widget/ImageView$ScaleType;->FIT_CENTER:Landroid/widget/ImageView$ScaleType;
+    invoke-virtual {v0, v5}, Landroid/widget/ImageView;->setScaleType(Landroid/widget/ImageView$ScaleType;)V
+    invoke-virtual {v1}, Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;
+    move-result-object v1
+    iget v4, v1, Landroid/util/DisplayMetrics;->density:F
+    const/high16 v1, 0x42200000    # 40.0f
+    mul-float/2addr v4, v1
+    float-to-int v4, v4
+    new-instance v2, Landroid/widget/GridLayout$LayoutParams;
+    invoke-direct {v2}, Landroid/widget/GridLayout$LayoutParams;-><init>()V
+    iput v4, v2, Landroid/view/ViewGroup$LayoutParams;->width:I
+    iput v4, v2, Landroid/view/ViewGroup$LayoutParams;->height:I
+    invoke-virtual {v3, v0, v2}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+    new-instance v1, Lcom/twouich/phone/ChatOptionClick;
+    const/4 v2, 0x0
+    invoke-direct {v1, p0, v2}, Lcom/twouich/phone/ChatOptionClick;-><init>(Lcom/s0und/s0undtv/activities/PlayerActivity;I)V
+    invoke-virtual {v0, v1}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    :tw_bg_done
+    # Bouton « Opacité du chat » : 17e enfant (3e rangée, 3e colonne), même
+    # raccourci TV que R0() : 0 % -> 10 % -> ... -> 100 % -> 0 %.
+    const-string v0, "twouich_chat_opacity"
+    invoke-virtual {p1, v0}, Landroid/view/View;->findViewWithTag(Ljava/lang/Object;)Landroid/view/View;
+    move-result-object v0
+    if-nez v0, :tw_pause_done
+    new-instance v0, Landroid/widget/ImageButton;
+    invoke-direct {v0, p0}, Landroid/widget/ImageButton;-><init>(Landroid/content/Context;)V
+    const-string v1, "twouich_chat_opacity"
+    invoke-virtual {v0, v1}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
+    const-string v1, "Opacité du chat"
+    invoke-virtual {v0, v1}, Landroid/view/View;->setContentDescription(Ljava/lang/CharSequence;)V
+    invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+    move-result-object v1
+    const-string v2, "drawable"
+    const-string v4, "com.s0und.s0undtv"
+    const-string v5, "playerbutton_selector"
+    invoke-virtual {v1, v5, v2, v4}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+    move-result v5
+    if-eqz v5, :tw_op_no_bg
+    invoke-virtual {v0, v5}, Landroid/widget/ImageView;->setBackgroundResource(I)V
+    :tw_op_no_bg
+    const-string v5, "twouich_ic_chat_opacity"
+    invoke-virtual {v1, v5, v2, v4}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+    move-result v5
+    if-eqz v5, :tw_op_no_icon
+    invoke-virtual {v0, v5}, Landroid/widget/ImageView;->setImageResource(I)V
+    :tw_op_no_icon
+    sget-object v5, Landroid/widget/ImageView$ScaleType;->FIT_CENTER:Landroid/widget/ImageView$ScaleType;
+    invoke-virtual {v0, v5}, Landroid/widget/ImageView;->setScaleType(Landroid/widget/ImageView$ScaleType;)V
+    invoke-virtual {v1}, Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;
+    move-result-object v1
+    iget v4, v1, Landroid/util/DisplayMetrics;->density:F
+    const/high16 v1, 0x42200000    # 40.0f
+    mul-float/2addr v4, v1
+    float-to-int v4, v4
+    new-instance v2, Landroid/widget/GridLayout$LayoutParams;
+    invoke-direct {v2}, Landroid/widget/GridLayout$LayoutParams;-><init>()V
+    iput v4, v2, Landroid/view/ViewGroup$LayoutParams;->width:I
+    iput v4, v2, Landroid/view/ViewGroup$LayoutParams;->height:I
+    invoke-virtual {v3, v0, v2}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+    new-instance v1, Lcom/twouich/phone/ChatOptionClick;
+    const/4 v2, 0x1
+    invoke-direct {v1, p0, v2}, Lcom/twouich/phone/ChatOptionClick;-><init>(Lcom/s0und/s0undtv/activities/PlayerActivity;I)V
+    invoke-virtual {v0, v1}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    :tw_pause_done
     return-void
 .end method
 
@@ -1567,8 +2042,9 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
     elif (player_fixed != player_text or tv_guard_count or screen_off_patched
           or phone_back_patched or back_method_added or phone_k3_patched
           or phone_focus_patched
-          or service_calls or resume_normalized or send_added or phone_chat_guard_patched
-          or phone_chat_layout_patched or relayout_missing):
+          or service_calls or resume_normalized or send_added or emote_added
+          or reward_added
+          or phone_chat_guard_patched or phone_chat_layout_patched or relayout_missing):
         write_player(player_fixed)
         log("smartphone : correction des paramètres du lecteur empilé")
     else:
@@ -1583,8 +2059,165 @@ def patch_smartphone_ux(decoded: pathlib.Path, here: pathlib.Path) -> None:
                     PHONE_CHAT_OWN_FADE_METHOD, PHONE_CHAT_FADE_GUARD,
                     PHONE_CHAT_LAYOUT_VISIBLE, PHONE_SCREEN_OFF_GUARD,
                     PHONE_SCREEN_OFF_KEPT, PHONE_BACK_METHOD, PHONE_BACK_TV_NEW,
-                    PHONE_BACK_PHONE, PHONE_K3_GUARD)).encode("utf-8")
+                    PHONE_BACK_PHONE, PHONE_K3_GUARD, emote_methods,
+                    reward_methods)).encode("utf-8")
     ).hexdigest()
+
+    # Lecture des émoticônes déjà chargées par le chat : deux méthodes publiques
+    # ajoutées aux classes amont (A6/c tient les cartes d'émoticônes, A6/g la
+    # connexion IRC). Aucun autre changement dans ces classes : le chat TV garde
+    # exactement son comportement.
+    emote_readers = (
+        ("smali/A6/c.smali",
+         ".method public twouichEmotes()Ljava/util/Map;",
+         """
+.method public twouichEmotes()Ljava/util/Map;
+    .locals 2
+
+    new-instance v0, Ljava/util/HashMap;
+
+    invoke-direct {v0}, Ljava/util/HashMap;-><init>()V
+
+    sget-object v1, LA6/c;->o:Ljava/util/Map;
+
+    if-eqz v1, :twouich_emotes_o_done
+
+    invoke-virtual {v0, v1}, Ljava/util/HashMap;->putAll(Ljava/util/Map;)V
+
+    :twouich_emotes_o_done
+    iget-object v1, p0, LA6/c;->g:Ljava/util/Map;
+
+    if-eqz v1, :twouich_emotes_g_done
+
+    invoke-virtual {v0, v1}, Ljava/util/HashMap;->putAll(Ljava/util/Map;)V
+
+    :twouich_emotes_g_done
+    return-object v0
+.end method
+"""),
+        ("smali/A6/g.smali",
+         ".method public twouichEmotes()Ljava/util/Map;",
+         """
+.method public twouichEmotes()Ljava/util/Map;
+    .locals 1
+
+    iget-object v0, p0, LA6/g;->l0:LA6/c;
+
+    if-eqz v0, :twouich_emotes_none
+
+    invoke-virtual {v0}, LA6/c;->twouichEmotes()Ljava/util/Map;
+
+    move-result-object v0
+
+    return-object v0
+
+    :twouich_emotes_none
+    const/4 v0, 0x0
+
+    return-object v0
+.end method
+"""),
+    )
+    for rel, signature, block in emote_readers:
+        target = decoded / rel
+        if not target.is_file():
+            fail(f"classe chat amont absente : {target}")
+        content = target.read_text(encoding="utf-8").replace("\r\n", "\n")
+        if signature in content:
+            log(f"déjà appliqué : lecteur d'émoticônes ({rel})")
+            continue
+        target.write_text(content.rstrip() + "\n\n" + block.strip() + "\n",
+                          encoding="utf-8", newline="\n")
+        log(f"chat : lecteur d'émoticônes ajouté ({rel})")
+
+    # Émotes natives Twitch : le formateur A6/m.c rend chaque émote avec son
+    # code et ses bornes dans le message ; un appel unique y enregistre le code
+    # et l'URL (LA6/n.e()) dans le registre du sélecteur téléphone. Sur TV,
+    # EmotePicker n'a pas de contexte et l'appel ne fait rien.
+    formatter = decoded / "smali/A6/m.smali"
+    if not formatter.is_file():
+        fail(f"formateur de chat amont absent : {formatter}")
+    content = formatter.read_text(encoding="utf-8").replace("\r\n", "\n")
+    if "Lcom/twouich/phone/EmotePicker;->recordNative" in content:
+        log("déjà appliqué : émotes natives Twitch (A6/m)")
+    else:
+        anchor = "    invoke-virtual {v6}, LA6/n;->j()Z"
+        if content.count(anchor) != 1:
+            fail("ancre du rendu des émotes introuvable/ambiguë dans A6/m.c")
+        hook = ("    # Twouich téléphone : mémorise l'émote native (code + URL) pour le\n"
+                "    # sélecteur d'émoticônes (sans effet sur TV, sans contexte).\n"
+                "    invoke-static {v6, v2, v9, v8}, Lcom/twouich/phone/EmotePicker;->"
+                "recordNative(LA6/n;Ljava/lang/CharSequence;II)V\n")
+        content = content.replace(anchor, hook + anchor, 1)
+        formatter.write_text(content, encoding="utf-8", newline="\n")
+        log("chat : émotes natives Twitch enregistrées pour le sélecteur (A6/m)")
+
+    # Fond du chat, thème amont : PlayerActivity$H.w() (couleur du chat) et
+    # PlayerActivity$K.h() (bascule de chat, :cond_0) repeignent E avec la
+    # couleur TV L2[0] — noire à 100 %, voile noir à 60 % — et écrasaient la
+    # peau posée par twouichPhoneChatTint. Mesuré le 27/12 sur Xiaomi :
+    # Default + opacité 60 % laissait la zone sous la vidéo exactement (0,0,0).
+    # Crochets : après la peinture amont, appel de twouichPhoneChatTint(), qui
+    # sort immédiatement sur TV et applique la règle téléphone (peau pour
+    # Default + PERC_60, options TV sinon). TV inchangée. R0() et H0() sont
+    # crochetés dans write_player (_hook_chat_tint_after_paints) ; tous les
+    # crochets passent par tint_hook() / strip_tint_hooks(), même marqueur.
+
+    # H.w() : branche Default (:pswitch_2), juste avant son return-void final.
+    theme_path = decoded / "smali/com/s0und/s0undtv/activities/PlayerActivity$H.smali"
+    if not theme_path.is_file():
+        fail(f"gestionnaire de thème du lecteur absent : {theme_path}")
+    theme_text = theme_path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    theme_start = theme_text.find(".method w()V\n")
+    if theme_start < 0:
+        fail("PlayerActivity$H.w() introuvable (fond du chat)")
+    theme_end = theme_text.find(".end method", theme_start)
+    if theme_end < 0:
+        fail("fin de PlayerActivity$H.w() introuvable (fond du chat)")
+    theme_method = strip_tint_hooks(theme_text[theme_start:theme_end], "PlayerActivity$H.w()")
+    data_pos = theme_method.find("    :sswitch_data_0\n")
+    ret_pos = theme_method.rfind("    return-void\n", 0, data_pos) if data_pos > 0 else -1
+    if ret_pos < 0:
+        fail("ancre de PlayerActivity$H.w() introuvable (fond du chat)")
+    hook = tint_hook(
+        "    iget-object v0, p0, Lcom/s0und/s0undtv/activities/PlayerActivity$H;->B:Lcom/s0und/s0undtv/activities/PlayerActivity;\n"
+        "    invoke-virtual {v0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichPhoneChatTint()V\n")
+    theme_method = theme_method[:ret_pos] + hook + theme_method[ret_pos:]
+    theme_fixed = theme_text[:theme_start] + theme_method + theme_text[theme_end:]
+    if theme_fixed != theme_text:
+        theme_path.write_text(theme_fixed, encoding="utf-8", newline="\n")
+        log("chat : fond par défaut téléphone conservé dans le thème (PlayerActivity$H.w)")
+    else:
+        log("déjà appliqué : fond par défaut téléphone (PlayerActivity$H.w)")
+
+    # K.h() : branche « chat seul » (:cond_0), juste avant son return-void, après
+    # le setBackgroundColor(L2[0]) sur E.
+    listener_path = decoded / "smali/com/s0und/s0undtv/activities/PlayerActivity$K.smali"
+    if not listener_path.is_file():
+        fail(f"écouteur de chat du lecteur absent : {listener_path}")
+    listener_text = listener_path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    l_start = listener_text.find(".method h(LP6/d$s;)V\n")
+    if l_start < 0:
+        fail("PlayerActivity$K.h() introuvable (fond du chat)")
+    l_end = listener_text.find(".end method", l_start)
+    if l_end < 0:
+        fail("fin de PlayerActivity$K.h() introuvable (fond du chat)")
+    listener_method = strip_tint_hooks(listener_text[l_start:l_end], "PlayerActivity$K.h()")
+    paint = "    invoke-virtual {v0, p1}, Landroid/view/View;->setBackgroundColor(I)V\n"
+    paint_pos = listener_method.find(paint)
+    ret_pos = listener_method.find("    return-void\n", paint_pos) if paint_pos >= 0 else -1
+    if paint_pos < 0 or ret_pos < 0:
+        fail("ancre de PlayerActivity$K.h() introuvable (fond du chat)")
+    hook = tint_hook(
+        "    iget-object v0, p0, Lcom/s0und/s0undtv/activities/PlayerActivity$K;->d:Lcom/s0und/s0undtv/activities/PlayerActivity;\n"
+        "    invoke-virtual {v0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichPhoneChatTint()V\n")
+    listener_method = listener_method[:ret_pos] + hook + listener_method[ret_pos:]
+    listener_fixed = listener_text[:l_start] + listener_method + listener_text[l_end:]
+    if listener_fixed != listener_text:
+        listener_path.write_text(listener_fixed, encoding="utf-8", newline="\n")
+        log("chat : fond par défaut téléphone conservé à la bascule de chat (PlayerActivity$K.h)")
+    else:
+        log("déjà appliqué : fond par défaut téléphone (PlayerActivity$K.h)")
 
     values = decoded / "res/values/dimens.xml"
     if not values.is_file():
@@ -1794,39 +2427,6 @@ def patch_phone_login(decoded: pathlib.Path, here: pathlib.Path) -> None:
     log("smartphone : bandeau « Login to use the app » cliquable (mode TV exclu)")
     log(f"copié : PhoneLoginOnClick.smali")
 
-def patch_smartphone_chat_toggle(decoded: pathlib.Path) -> None:
-    """Bouton masquer/afficher le chat du lecteur téléphone.
-
-    Depuis le 20/09 le chat est visible en bas du lecteur portrait (empilement),
-    mais rien ne permettait de le replier : il occupait la moitié basse de
-    l'écran sans contrôle pour le retirer. Le bouton vit sur la vidéo et n'en
-    bouge jamais — ancré au coin bas droit, il tombait dans le même rectangle
-    que le bouton d'incrustation, donc dessous, donc intappable (repli mesuré
-    sur BlueStacks le 21/09). Le repli donne l'écran entier à la vidéo ; l'état
-    (twouichChatHidden) et l'application (twouichChatApply) vivent dans
-    PlayerActivity, le layout ici.
-    Retiré depuis la v1.0.12 : le chat vit SOUS la vidéo, donc le replier ne
-    changeait plus la taille de l'image (« l'icône à côté du PiP ne sert à
-    rien », 21/09). La machinerie du repli (twouichChatApply, twouichChatCollapse)
-    reste dans le dex — sans prise : aucune vue ne l'appelle. Ce passage est donc
-    une RÉPARATION : il retire le bouton d'un arbre déjà patché.
-    """
-    print("[1i/5] UX smartphone (bouton masquer/afficher le chat)")
-    phone = decoded / "res/layout/activity_player.xml"
-    if not phone.is_file():
-        fail(f"layout lecteur absent : {phone}")
-    source = phone.read_text(encoding="utf-8")
-    # Un arbre écrit par la version précédente peut porter le bouton : on le
-    # retire, quel que soit son emplacement.
-    button = re.compile(r"\s*<ImageButton android:id=\"@\+id/twouich_phone_chat\".*?/>",
-                        re.DOTALL)
-    new, count = button.subn("", source, count=1)
-    if count == 0:
-        log("déjà appliqué : aucun bouton de chat dans le lecteur")
-        return
-    phone.write_text(new, encoding="utf-8", newline="\n")
-    log("smartphone : bouton masquer/afficher le chat retiré du lecteur")
-
 def patch_smartphone_tap(decoded: pathlib.Path) -> None:
     """Traduit un tap sur une carte Leanback en clic, sur téléphone seulement.
 
@@ -1866,43 +2466,6 @@ def patch_smartphone_tap(decoded: pathlib.Path) -> None:
     text = text.replace(head_old, head_new, 1)
     path.write_text(text, encoding="utf-8", newline="\n")
     log(f"injecté : tap → clic en tête de dispatchTouchEvent ({path.name})")
-
-def install_phone_assets(decoded: pathlib.Path, here: pathlib.Path) -> None:
-    """Pose les ressources propres au téléphone : icônes de la barre basse + teinte inactive.
-
-    Le thème upstream ne fournit pas d'icône d'onglet « Accueil » : la barre
-    basse reste donc plate et sans repère visuel. Les vectoriels sont dédiés
-    (ils ne remplacent aucune ressource existante) et la teinte inactive est une
-    couleur, pour qu'un changement de thème reste possible.
-    """
-    print("[1g/5] UX smartphone (icônes de la barre basse)")
-    src = here / "res" / "drawable"
-    dst = decoded / "res" / "drawable"
-    if not src.is_dir():
-        fail(f"icônes smartphone absentes : {src}")
-    dst.mkdir(parents=True, exist_ok=True)
-    copied = 0
-    for f in sorted(src.glob("*.xml")):
-        target = dst / f.name
-        if not target.exists() or target.read_bytes() != f.read_bytes():
-            shutil.copy2(f, target)
-            copied += 1
-    log(f"{copied} icône(s) smartphone posée(s) dans res/drawable")
-
-    colors = decoded / "res" / "values" / "colors.xml"
-    if not colors.is_file():
-        fail(f"ressources de couleurs absentes : {colors}")
-    text = colors.read_text(encoding="utf-8")
-    if "twouich_phone_nav_inactive" not in text:
-        anchor = "</resources>"
-        if anchor not in text:
-            fail("fin de res/values/colors.xml introuvable")
-        color = '<color name="twouich_phone_nav_inactive">#ffd9d9d9</color>'
-        colors.write_text(text.replace(anchor, "    " + color + "\n" + anchor, 1),
-                          encoding="utf-8")
-        log("smartphone : teinte des onglets inactifs")
-    else:
-        log("déjà appliqué : teinte des onglets inactifs")
 
 def patch_smartphone_pip(decoded: pathlib.Path) -> None:
     """Branche le picture-in-picture sur le lecteur téléphone.
@@ -1992,660 +2555,3 @@ def patch_smartphone_pip(decoded: pathlib.Path) -> None:
         fail("lecteur vidéo principal introuvable dans activity_player.xml — cible changée")
     phone.write_text(new, encoding="utf-8")
     log("smartphone : bouton picture-in-picture posé sur la vidéo")
-
-def remove_phone_quick_action_methods(source: str) -> str:
-    """Retire les callbacks des quatre raccourcis téléphone, de façon idempotente."""
-    pattern = re.compile(
-        r"(?ms)^\.method public twouichPhone(?:About|Privacy|ChangeLog|Logout)"
-        r"\(Landroid/view/View;\)V\n.*?^\.end method\n"
-    )
-    matches = list(pattern.finditer(source))
-    if not matches:
-        return source
-    names = [re.search(r"twouichPhone(About|Privacy|ChangeLog|Logout)", m.group()).group(1)
-             for m in matches]
-    expected = {"About", "Privacy", "ChangeLog", "Logout"}
-    if len(matches) != 4 or set(names) != expected:
-        fail("callbacks des quatre raccourcis téléphone partiels ou dupliqués "
-             f"dans MainActivity.smali : {names!r}")
-    cleaned, count = pattern.subn("", source)
-    if count != 4:
-        fail(f"suppression des raccourcis téléphone : 4 méthodes attendues, {count} retirées")
-    log("smartphone : quatre callbacks de raccourci retirés")
-    return cleaned
-
-def remove_phone_quick_action_layout(layout: str) -> str:
-    """Retire la rangée A propos/Vie privée/Nouveautés/Déconnexion du shell mobile."""
-    marker = '<LinearLayout android:id="@+id/twouich_phone_act_bar"'
-    if marker not in layout:
-        return layout
-    expected_ids = tuple(f'twouich_phone_act_{name}'
-                         for name in ("about", "privacy", "changelog", "logout"))
-    if any(layout.count(item) != 1 for item in expected_ids):
-        fail("rangée des quatre raccourcis téléphone partielle ou dupliquée dans le layout")
-    start = layout.index(marker)
-    row_end = layout.find("</LinearLayout>", start)
-    divider_start = layout.find(
-        '<View android:layout_width="match_parent" android:layout_height="1dp"', row_end
-    )
-    divider_end = layout.find("/>", divider_start)
-    if min(row_end, divider_start, divider_end) < 0:
-        fail("rangée des quatre raccourcis téléphone incomplète — adapter le patch")
-    cleaned = layout[:start] + layout[divider_end + 2:]
-    if any(item in cleaned for item in expected_ids):
-        fail("suppression de la rangée des raccourcis téléphone incomplète — adapter le patch")
-    return cleaned
-
-def patch_phone_surfaces(decoded: pathlib.Path) -> None:
-    """Arrondit les surfaces du lecteur telephone, sans toucher au shell TV.
-
-    Mesure du 23/10 sur BlueStacks (720x1280) : la video 16:9 s'arrete a 405 px
-    et le chat occupe le reste, mais son fond etait un voile noir a 45 % sur du
-    noir — la zone sous la video se lisait comme un trou. Le panneau prend
-    maintenant la surface du chat (#0e0e10) avec les coins superieurs arrondis,
-    le champ de saisie devient une pastille et le bouton d'incrustation un
-    cercle. Toutes ces vues n'existent que dans le layout telephone (la TV a
-    son propre layout-television/activity_player.xml).
-    """
-    print("[1f/5] UX smartphone (surfaces arrondies du lecteur)")
-    player = decoded / "res/layout/activity_player.xml"
-    if not player.is_file():
-        fail(f"layout lecteur absent : {player}")
-    text = player.read_text(encoding="utf-8")
-    original = text
-    chat_old = ('android:id="@id/ChatRecycleView" android:background="@color/black_opacity_45p"')
-    chat_new = ('android:id="@id/ChatRecycleView" android:background='
-                '"@drawable/twouich_phone_chat_bg"')
-    if chat_old in text:
-        text = text.replace(chat_old, chat_new, 1)
-    pip_old = 'android:background="#66000000" android:src="@drawable/twouich_ic_pip"'
-    pip_new = ('android:background="@drawable/twouich_phone_pip_bg" '
-               'android:src="@drawable/twouich_ic_pip"')
-    if pip_old in text:
-        text = text.replace(pip_old, pip_new, 1)
-    if text != original:
-        player.write_text(text, encoding="utf-8", newline="\n")
-        log("smartphone : panneau de chat opaque et coins arrondis")
-    else:
-        log("déjà appliqué : surfaces du lecteur")
-    if "@drawable/twouich_phone_chat_bg" not in text:
-        fail("chat telephone : fond arrondi non applique")
-    # Le bouton PiP est INSÉRÉ par `patch_smartphone_pip()`, qui doit donc avoir
-    # tourné avant. Sans ce garde-fou, un arbre neuf gardait le `#66000000`
-    # amont (un carré translucide) pendant qu'un arbre réutilisé, lui, avait
-    # déjà le cercle : deux livrables différents pour le même patch.py, trouvé
-    # le 24/10 en comparant un décodage propre au build précédent.
-    if pip_old in text:
-        fail("surfaces du lecteur appliquées AVANT l'insertion du bouton PiP — "
-             "le fond circulaire manquerait du livrable")
-
-def patch_phone_cards(decoded: pathlib.Path, here: pathlib.Path) -> None:
-    """Arrondit les cartes de la grille téléphone, sans toucher aux cartes TV.
-
-    Une carte Leanback est une ImageCardView qui gonfle `lb_image_card_view` :
-    un `main_image` plein cadre et l'info_field. La bibliothèque n'expose aucun
-    attribut d'arrondi, et la racine (ImageCardView) n'est pas dans un layout
-    qu'on puisse éditer. On pose donc sur l'ImageView un outline arrondi
-    transparent (`twouich_phone_card_bg`) + `android:clipToOutline` : la vue
-    rogne son propre dessin sur la silhouette, sans rien peindre au centre.
-    Les deux gabarits `custom_image_card_view*` (autres présentations de carte)
-    reçoivent le même outline sur leur racine ConstraintLayout.
-
-    Ces gabarits vivent dans `layout/`, partagé avec la TV : les versions
-    d'origine sont reposées dans les qualifiers TV (res-tv/), comme pour
-    activity_main/activity_player. Mesure du 23/10 : la TV doit garder ses
-    cartes carrées.
-    """
-    print("[1g/5] UX smartphone (cartes arrondies)")
-    card_attrs = ('android:background="@drawable/twouich_phone_card_bg" '
-                  'android:clipToOutline="true" ')
-    for name in CARD_LAYOUTS:
-        install_tv_layout(decoded, here, name)
-        path = decoded / "res" / "layout" / name
-        if not path.is_file():
-            fail(f"gabarit de carte absent : {path}")
-        text = path.read_text(encoding="utf-8")
-        if "@drawable/twouich_phone_card_bg" in text:
-            log(f"déjà appliqué : carte arrondie ({name})")
-            continue
-        if name == "lb_image_card_view.xml":
-            needle = '<ImageView android:id="@id/main_image" '
-        else:
-            needle = "<androidx.constraintlayout.widget.ConstraintLayout "
-        if text.count(needle) != 1:
-            fail(f"ancre de carte introuvable ou multiple dans {name}")
-        text = text.replace(needle, needle + card_attrs, 1)
-        path.write_text(text, encoding="utf-8", newline="\n")
-        log(f"smartphone : carte arrondie ({name})")
-
-def patch_phone_channel(decoded: pathlib.Path, here: pathlib.Path) -> None:
-    """Refonte téléphone de l'écran de chaîne, shell Leanback (TV) intact.
-
-    L'écran de chaîne est le gabarit Leanback « détails v2 » : une bande de
-    `lb_details_v2_blank_height` (l'image de bannière de la chaîne), puis une
-    carte de couleur de marque, l'avatar à `lb_details_v2_logo_margin_start` et
-    les boutons/description décalés à `lb_details_v2_left` (mesure du 23/10 en
-    720x1280 : bande 240 px, carte 441->861, avatar 225 px en x=192, boutons en
-    x=417). Sur téléphone ça se lit comme un écran de téléviseur réduit.
-
-    Ces positions viennent des DIMENS lues en code par la bibliothèque (et non
-    des marges du layout) : elles sont donc retouchées ici, et la TV est
-    protégée par des surcouches `values-sw600dp`/`values-sw540dp` portant les
-    valeurs d'origine — même découpage que pour les layouts (`install_tv_layout`).
-    """
-    print("[1h/5] UX smartphone (écran de chaîne type référence)")
-    for name in CHANNEL_LAYOUTS:
-        install_tv_layout(decoded, here, name)
-        path = decoded / "res" / "layout" / name
-        if not path.is_file():
-            fail(f"gabarit de l'écran de chaîne absent : {path}")
-        text = path.read_text(encoding="utf-8")
-        original = text
-        for old, new, marker in PHONE_CHANNEL_LAYOUTS[name]:
-            if marker in text:
-                continue
-            if old not in text:
-                fail(f"{name} : motif introuvable pour la greffe téléphone — "
-                     f"l'amont a changé, adapter le patch")
-            text = text.replace(old, new, 1)
-            if marker not in text:
-                fail(f"{name} : greffe téléphone non posée ({marker[:40]}…)")
-        if text != original:
-            path.write_text(text, encoding="utf-8", newline="\n")
-            log(f"smartphone : écran de chaîne refondu ({name})")
-        elif "twouich_phone_" not in text:
-            fail(f"{name} : aucune greffe téléphone posée")
-
-    values = decoded / "res" / "values" / "dimens.xml"
-    dimens = values.read_text(encoding="utf-8")
-    original = dimens
-    for name, (upstream, phone) in PHONE_CHANNEL_DIMENS.items():
-        up_line = f'<dimen name="{name}">{upstream}</dimen>'
-        ph_line = f'<dimen name="{name}">{phone}</dimen>'
-        if ph_line in dimens:
-            continue
-        if up_line not in dimens:
-            fail(f"dimen {name} absente ou modifiée dans values/dimens.xml — "
-                 f"l'amont a changé, adapter le patch")
-        dimens = dimens.replace(up_line, ph_line, 1)
-    if dimens != original:
-        # newline="" : le fichier est en CRLF, le traduire à nouveau produirait\r\n\r\n.
-        values.write_text(dimens, encoding="utf-8", newline="")
-        log("smartphone : bandeau 16:9 et colonne de gauche sur l'écran de chaîne")
-
-    for qualifier in TV_DIMEN_QUALIFIERS:
-        target = decoded / "res" / qualifier / "dimens.xml"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        current = (target.read_text(encoding="utf-8") if target.is_file()
-                   else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n')
-        addition = ""
-        for name, (upstream, _phone) in PHONE_CHANNEL_DIMENS.items():
-            line = f'    <dimen name="{name}">{upstream}</dimen>'
-            if f'<dimen name="{name}">' in current:
-                continue
-            addition += line + "\n"
-        if addition:
-            closing = current.rfind("</resources>")
-            if closing < 0:
-                fail(f"balise </resources> absente de res/{qualifier}/dimens.xml")
-            current = current[:closing] + addition + current[closing:]
-            target.write_text(current, encoding="utf-8", newline="")
-            log(f"dimens TV conservés : res/{qualifier}/dimens.xml")
-
-    install_channel_skin(decoded, here)
-
-def install_channel_skin(decoded: pathlib.Path, here: pathlib.Path) -> None:
-    """Achève la refonte téléphone de l'écran de chaîne côté code.
-
-    Le gabarit ne suffit pas : à l'exécution, le fragment repeint la carte et la
-    bande d'actions avec la couleur de marque, puis pose le bitmap de bandeau à
-    largeur pleine en gardant son rapport — d'où l'aplat plein cadre et la bande
-    vide sous l'image. Les appels sont donc redirigés vers `ChannelSkin.paint` et
-    `ChannelSkin.banner`, qui s'effacent sur la TV (même garde que le lecteur).
-
-    Repérage par curseur : les sites sont listés dans l'ordre du fichier. La
-    paire `{v2, v1}` sert aussi au bouton de la première action, plus haut : le
-    curseur garantit qu'on ne touche que l'occurrence de la carte.
-    """
-    print("[1h/5] UX smartphone (surface et bandeau de l'écran de chaîne)")
-    src = here / "smali" / "com" / "twouich" / "phone" / "ChannelSkin.smali"
-    dst = (decoded / "smali_classes2" / "com" / "twouich" / "phone"
-           / "ChannelSkin.smali")
-    if not src.is_file():
-        fail(f"greffon de l'écran de chaîne absent : {src}")
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    if not dst.is_file() or dst.read_bytes() != src.read_bytes():
-        shutil.copy2(src, dst)
-        log("copié : ChannelSkin.smali")
-
-    frag = (decoded / "smali_classes2" / "com" / "s0und" / "s0undtv"
-            / "fragments" / "ChannelDetailsFragment.smali")
-    if not frag.is_file():
-        fail(f"fragment de l'écran de chaîne absent : {frag}")
-    text = frag.read_text(encoding="utf-8")
-
-    if "Lcom/twouich/phone/ChannelSkin;->paint" in text:
-        log("déjà appliqué : peinture de la carte neutralisée sur téléphone")
-    else:
-        cursor = 0
-        for call in CHANNEL_PAINT_CALLS:
-            pos = text.find(call, cursor)
-            if pos < 0:
-                fail(f"site de peinture introuvable dans {frag.name} : {call}")
-            registers = call[len("invoke-virtual {"):call.index("},")]
-            text = (text[:pos]
-                    + f"invoke-static {{{registers}}}, Lcom/twouich/phone/"
-                      "ChannelSkin;->paint(Landroid/view/View;I)V"
-                    + text[pos + len(call):])
-            cursor = pos + 1
-        frag.write_text(text, encoding="utf-8", newline="")
-        log("smartphone : couleur de marque retirée de la carte de chaîne")
-
-    # Bandeau : le bitmap est recadré en 16:9 avant d'être posé en fond. Les
-    # deux sites du fragment réutilisent le registre du bitmap (il est mort
-    # juste après) ; dans `$b`, `p1` sert aussi à l'avatar, d'où un registre neuf
-    # (le `.locals` du pont est relevé d'autant).
-    #
-    # Le motif de remplacement CONTIENT l'appel d'origine : sans ce garde, un
-    # second passage sur le même arbre empilerait les recadrages (mesure du
-    # 23/10 : quatre copies après quatre `patch.py`).
-    crop = CHANNEL_BANNER_CROP % ("v12", "v0")
-    if crop in text:
-        log("déjà appliqué : bandeau recadré en 16:9 (fragment)")
-    else:
-        # `d3` garde 12 registres locaux : le contexte du bandeau a besoin d'un
-        # treizième (v12), les deux sites sont dans la même méthode.
-        head = (".method public static synthetic d3(Lcom/s0und/s0undtv/fragments/"
-                "ChannelDetailsFragment;Lw0/b;)V\n    .locals 12")
-        if head not in text:
-            fail(f"méthode d3 attendue avec .locals 12, forme changée dans {frag.name}")
-        text = text.replace(head, head.replace(".locals 12", ".locals 13"), 1)
-        context = CHANNEL_CONTEXT
-        for old in (CHANNEL_BANNER_CALL % ("p1", "v0"),
-                    CHANNEL_BANNER_CALL % ("v1", "v0")):
-            if old not in text:
-                fail(f"appel de bandeau introuvable dans {frag.name} : {old}")
-            text = text.replace(
-                old,
-                context + "\n\n    " + crop
-                + "\n\n    move-result-object v0\n\n    " + old,
-                1)
-        if text.count(crop) != 2:
-            fail("bandeau de chaîne : recadrage 16:9 attendu 2 fois, "
-                 f"trouvé {text.count(crop)}")
-    frag.write_text(text, encoding="utf-8", newline="")
-
-    # Le fragment `$c` (pont des actions asynchrones) repeint les mêmes deux
-    # surfaces : les deux occurrences reçoivent le même garde.
-    actions = frag.with_name(frag.stem + "$c.smali")
-    if not actions.is_file():
-        fail(f"pont du fragment de chaîne absent : {actions}")
-    text = actions.read_text(encoding="utf-8")
-    call = CHANNEL_PAINT_CALL.replace("vX, vY", "v1, v0")
-    if "Lcom/twouich/phone/ChannelSkin;->paint" in text:
-        log("déjà appliqué : peinture des actions neutralisée sur téléphone")
-    elif text.count(call) != 2:
-        fail(f"sites de peinture attendus 2 fois dans {actions.name}, "
-             f"trouvés {text.count(call)}")
-    else:
-        text = text.replace(call, f"invoke-static {{v1, v0}}, Lcom/twouich/phone/"
-                                  "ChannelSkin;->paint(Landroid/view/View;I)V")
-        actions.write_text(text, encoding="utf-8", newline="")
-        log("smartphone : couleur de marque retirée des actions de chaîne")
-
-    # Pont Glide de la bannière (`ChannelDetailsFragment$b`) : `.locals 1` ne
-    # laisse aucun registre libre, et `p1` doit rester intact pour l'avatar.
-    bridge = frag.with_name(frag.stem + "$b.smali")
-    if not bridge.is_file():
-        fail(f"pont de chargement de la bannière absent : {bridge}")
-    text = bridge.read_text(encoding="utf-8")
-    call = CHANNEL_BANNER_CALL % ("v0", "p1")
-    if "Lcom/twouich/phone/ChannelSkin;->banner" in text:
-        log("déjà appliqué : bandeau recadré dans le pont de chargement")
-    elif call not in text:
-        fail(f"appel de bandeau introuvable dans {bridge.name}")
-    else:
-        # `.locals 1` ne laisse rien pour le contexte ni pour le bitmap recadré :
-        # v1 = résultat du recadrage, v2 = contexte du fragment (jamais `p0`, qui
-        # porte encore `$b` et sert au chargement de l'avatar juste après).
-        method = (".method public static synthetic a(Lcom/s0und/s0undtv/fragments/"
-                  "ChannelDetailsFragment$b;Landroid/graphics/Bitmap;)V\n"
-                  "    .locals 1")
-        if method not in text:
-            fail(f"pont de bandeau attendu avec .locals 1, forme changée dans {bridge.name}")
-        text = text.replace(method, method.replace(".locals 1", ".locals 3"), 1)
-        context = ("iget-object v2, p0, Lcom/s0und/s0undtv/fragments/"
-                   "ChannelDetailsFragment$b;->n:Lcom/s0und/s0undtv/fragments/"
-                   "ChannelDetailsFragment;\n\n    "
-                   "invoke-virtual {v2}, Landroidx/fragment/app/f;->v()"
-                   "Landroidx/fragment/app/g;\n\n    move-result-object v2")
-        text = text.replace(call,
-                            context + "\n\n    " + CHANNEL_BANNER_CROP % ("v2", "p1")
-                            + "\n\n    move-result-object v1\n\n"
-                            + CHANNEL_BANNER_CALL % ("v0", "v1"), 1)
-        bridge.write_text(text, encoding="utf-8", newline="")
-        log("smartphone : bandeau recadré dans le pont de chargement")
-
-def remove_phone_points(decoded: pathlib.Path) -> None:
-    """Retire la pastille de points, abandonnée le 24/10.
-
-    Le compteur n'a jamais été les points de chaîne de Twitch : sans API ni
-    session, l'app n'a aucun moyen de les lire, et la pastille affichait donc un
-    nombre inventé. La fonctionnalité est retirée entièrement — vue, classes
-    greffées, méthodes du lecteur, champ d'état, appel de pause et rappel
-    d'incrustation — pour qu'aucun arbre ne garde une fonctionnalité morte dont
-    plus rien ne met à jour l'affichage.
-    """
-    print("[1h/5] UX smartphone (sans points de chaîne)")
-    for name in ("WatchPoints", "PointsTicker", "PointsLongPress"):
-        stale = (decoded / "smali_classes2" / "com" / "twouich" / "phone"
-                 / f"{name}.smali")
-        if stale.is_file():
-            stale.unlink()
-            log(f"retiré : {name}.smali")
-
-    # Vue : elle vivait dans la rangée de saisie. Les layouts sont réécrits par
-    # patch_phone_chat depuis patch/res/, mais un arbre réutilisé peut encore
-    # porter l'incrustation d'origine (au-dessus de la vidéo).
-    # `@+id` (source) comme `@id` (arbre redécodé) : c'est la même vue, et
-    # l'ancienne forme laissait la pastille dans `activity_player.xml` d'un
-    # arbre reparti d'une release — le contrôle du livrable la retrouvait dans
-    # le layout compilé.
-    view = re.compile(r'\s*<TextView [^>]*@\+?id/twouich_phone_points[^>]*/>',
-                      re.S)
-    for layout in [decoded / "res" / "layout" / "activity_player.xml"] + [
-            decoded / "res" / q / "activity_player.xml"
-            for q in ("layout-television", "layout-sw600dp", "layout-sw540dp")]:
-        if not layout.is_file():
-            continue
-        text = layout.read_text(encoding="utf-8")
-        stripped = view.sub("", text, count=1)
-        if stripped != text:
-            layout.write_text(stripped, encoding="utf-8")
-            log(f"retiré : pastille dans {layout.parent.name}/activity_player.xml")
-    row = decoded / "res" / "layout" / "include_send_chat_message_window_phone.xml"
-    if row.is_file():
-        text = row.read_text(encoding="utf-8")
-        stripped = view.sub("", text, count=1)
-        if stripped != text:
-            row.write_text(stripped, encoding="utf-8")
-            log("retiré : pastille de la rangée de saisie")
-
-    # L'identifiant lui-même : une release précédente l'a déclaré, et il survit
-    # au redécodage dans les deux tables de ressources. Le laisser ferait
-    # échouer le contrôle « pastille retirée du livrable » sur un id mort.
-    ids = decoded / "res" / "values" / "ids.xml"
-    if ids.is_file():
-        text = ids.read_text(encoding="utf-8")
-        stripped = re.sub(r"\s*<id name=\"twouich_phone_points\"\s*/>", "", text)
-        if stripped != text:
-            ids.write_text(stripped, encoding="utf-8")
-            log("retiré : identifiant de pastille dans ids.xml")
-    public = decoded / "res" / "values" / "public.xml"
-    if public.is_file():
-        text = public.read_text(encoding="utf-8")
-        stripped = re.sub(
-            r"\s*<public type=\"id\" name=\"twouich_phone_points\" id=\"[^\"]*\"\s*/>",
-            "", text,
-        )
-        if stripped != text:
-            public.write_text(stripped, encoding="utf-8")
-            log("retiré : identifiant de pastille dans public.xml")
-
-    player = (decoded / "smali" / "com" / "s0und" / "s0undtv" / "activities"
-              / "PlayerActivity.smali")
-    if not player.is_file():
-        fail(f"activité lecteur absente : {player}")
-    text = player.read_text(encoding="utf-8")
-    original = text
-    # Les trois méthodes greffées, avec leurs instructions.
-    for method in ("twouichPhonePoints", "twouichPhonePointsApply",
-                   "twouichPhonePointsTick"):
-        text = re.sub(
-            r"(?ms)^\.method [^\n]*\b" + method + r"\(\)V\n.*?^\.end method\n?",
-            "", text,
-        )
-    # L'appel de x3() : le bloc entier, label compris (un label orphelin ferait
-    # refuser le fichier par apktool).
-    text = re.sub(r"\n    # points de chaine :.*?\n    :tw_ch_points_ready\n",
-                  "", text, flags=re.S)
-    # L'appel de la passe de disposition.
-    text = text.replace(
-        "    invoke-virtual {p0}, Lcom/s0und/s0undtv/activities/PlayerActivity;"
-        "->twouichPhonePoints()V\n\n", "")
-    # La fin de session à la pause (cadence + compteur).
-    text = re.sub(
-        r"\n\n    invoke-static \{\}, Lcom/twouich/phone/PointsTicker;->stop\(\)V"
-        r"\n\n    invoke-static \{p0\}, Lcom/twouich/phone/WatchPoints;"
-        r"->leave\(Landroid/content/Context;\)V\n", "", text)
-    # Le rappel d'incrustation.
-    text = text.replace(
-        "    # La pastille suit le chat : le proprietaire unique lit lui-meme\n"
-        "    # l'etat d'incrustation, ce rappel ne decide de rien.\n"
-        "    invoke-virtual {p0}, Lcom/s0und/s0undtv/activities/PlayerActivity;"
-        "->twouichPhonePointsApply()V\n\n", "")
-    # Le champ d'état de l'appui long.
-    text = text.replace("\n.field private twouichPointsBound:Z", "")
-    if "twouichPhonePoints" in text or "twouichPointsBound" in text:
-        fail("greffe de points résiduelle dans le lecteur — nettoyage incomplet")
-    if text != original:
-        player.write_text(text, encoding="utf-8", newline="\n")
-        log("retiré : greffe de points du lecteur")
-    else:
-        log("déjà appliqué : aucune greffe de points dans le lecteur")
-
-def patch_phone_round_player_cards(decoded: pathlib.Path, here: pathlib.Path) -> None:
-    """Arrondit les cartes des panneaux du lecteur, téléphone seulement.
-
-    Mesure du 23/10 sur BlueStacks (720x1280/240) : les entrées de qualité, de
-    volume, de vitesse et de chapitres sont des CardView à `2 dp` (3 px), donc
-    des rectangles à coins droits par-dessus le chat ; même chose pour les
-    aperçus de navigation en haut de la vidéo. Passe à 14 dp côté téléphone.
-
-    La TV inclut les mêmes panneaux (`layout-television/activity_player.xml`
-    reprend `include_video_quality`, ...), donc son original versionné dans
-    `patch/res-tv/` est reposé dans les trois qualifiers — sans quoi le rayon
-    téléphone atterrirait sur la Freebox.
-    """
-    print("[1j/5] UX smartphone (coins des panneaux du lecteur)")
-    for name in PLAYER_CARD_LAYOUTS:
-        path = decoded / "res" / "layout" / name
-        if not path.is_file():
-            fail(f"layout de panneau absent : {path}")
-        text = path.read_text(encoding="utf-8")
-        # Le même état peut s'écrire dans un autre ordre d'attributs : un arbre
-        # redécodé depuis une release déjà greffée (repli `BASELINE_URL`) rend
-        # `android:clipToOutline` AVANT `app:cardCornerRadius`. La détection doit
-        # donc porter sur le couple, pas sur la chaîne exacte, sinon le repli
-        # échoue sur un arbre pourtant déjà au bon rayon.
-        if PLAYER_CARD_RADIUS_NEW in text or (
-                'app:cardCornerRadius="14.0dp"' in text
-                and "android:clipToOutline" in text):
-            log(f"déjà appliqué : coins de {name}")
-        elif "cardCornerRadius=\"14.0dp\"" in text and "clipToOutline" not in text:
-            # Arbre greffé avant le clip : la carte rendait un rectangle.
-            path.write_text(
-                text.replace('app:cardCornerRadius="14.0dp"',
-                             PLAYER_CARD_RADIUS_NEW, 1),
-                encoding="utf-8", newline="\n",
-            )
-            log(f"smartphone : clip des cartes de {name} (réparation)")
-        elif text.count(PLAYER_CARD_RADIUS_OLD) == 1:
-            path.write_text(
-                text.replace(PLAYER_CARD_RADIUS_OLD, PLAYER_CARD_RADIUS_NEW, 1),
-                encoding="utf-8", newline="\n",
-            )
-            log(f"smartphone : cartes de {name} à 14 dp")
-        else:
-            fail(f"rayon 2 dp introuvable (ou multiple) dans {name} — cible changée")
-        # La version d'origine part dans les qualifiers TV AVANT toute relecture.
-        install_tv_layout(decoded, here, name)
-
-    # Limite mesurée le 23/10 : les deux bandeaux d'aperçu (« Arcus », suivant)
-    # repeignent leur gris à l'exécution — ni `cardBackgroundColor`, ni le fond
-    # de l'enfant, ni `clipToOutline` ne changent leur rendu (sonde rouge dans
-    # le drawable : le centre passe au rouge, les coins restent #171717). Leur
-    # rayon est posé comme les autres cartes, mais il ne se verra pas tant que
-    # ce fond ne sera pas reposé après coup, côté smali. Les quatre listes, elles,
-    # sont peintes par `cardBackgroundColor` et prennent bien le rayon.
-    stale_card_bg = ' app:cardBackgroundColor="@color/theme_darkgrey_dark"'
-    for name in ("streamnavigation_preview.xml",
-                 "streamnavigation_preview_multiview2.xml"):
-        path = decoded / "res" / "layout" / name
-        text = path.read_text(encoding="utf-8")
-        original = text
-        if stale_card_bg in text:
-            text = text.replace(stale_card_bg, "", 1)
-        if '@drawable/twouich_phone_peek_bg' in text:
-            text = text.replace(
-                'android:background="@drawable/twouich_phone_peek_bg" '
-                'android:clipToOutline="true"',
-                'android:background="@color/theme_darkgrey_dark"', 1)
-        if text != original:
-            path.write_text(text, encoding="utf-8", newline="\n")
-            log(f"smartphone : aperçu {name} remis à son fond d'origine")
-
-    for qualifier in ("layout-television", "layout-sw600dp", "layout-sw540dp"):
-        for name in PLAYER_CARD_LAYOUTS:
-            tv = decoded / "res" / qualifier / name
-            if tv.is_file() and PLAYER_CARD_RADIUS_NEW in tv.read_text(encoding="utf-8"):
-                fail(f"rayon téléphone dans {qualifier}/{name} — la TV doit rester à 2 dp")
-
-def patch_smartphone_navigation(decoded: pathlib.Path, here: pathlib.Path) -> None:
-    """Ajoute une navigation tactile au shell téléphone, sans modifier le shell TV."""
-    print("[1e/5] UX smartphone (navigation tactile)")
-    phone = decoded / "res/layout/activity_main.xml"
-    if not phone.is_file():
-        fail(f"layout principal absent : {phone}")
-    install_tv_layout(decoded, here, "activity_main.xml")
-
-    # Barre basse sobre : fond opaque de la marque, hairline de séparation et trois
-    # libellés — plus aucune « bouton Android » grise par défaut, qui jurait avec le
-    # thème sombre du lecteur et de l'accueil.
-    layout = """<?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@color/black">
-    <fragment android:name="com.s0und.s0undtv.fragments.MainFragment"
-        android:id="@id/main_browse_fragment" android:layout_width="match_parent"
-        android:layout_height="match_parent" android:layout_marginBottom="62dp" />
-    <LinearLayout android:id="@+id/twouich_phone_nav_bar"
-        android:layout_width="match_parent" android:layout_height="56dp"
-        android:layout_gravity="bottom" android:orientation="vertical"
-        android:background="@drawable/twouich_phone_nav_bg" android:elevation="16dp">
-        <View android:layout_width="match_parent" android:layout_height="1dp"
-            android:background="#2a2a2e" />
-        <LinearLayout android:layout_width="match_parent" android:layout_height="55dp"
-            android:orientation="horizontal" android:baselineAligned="false">
-            <TextView android:id="@+id/twouich_phone_nav_home"
-                android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
-                android:gravity="center" android:text="Accueil" android:textSize="11sp"
-                android:drawableTop="@drawable/twouich_ic_home" android:drawablePadding="4dp"
-                android:drawableTint="@color/theme_purple_bright"
-                android:textColor="@color/theme_purple_bright" android:ellipsize="end" android:maxLines="1"
-                android:background="?android:attr/selectableItemBackground"
-                android:clickable="true" android:focusable="true"
-                android:contentDescription="Accueil" android:onClick="twouichPhoneHome" />
-            <TextView android:id="@+id/twouich_phone_nav_search"
-                android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
-                android:gravity="center" android:text="Parcourir" android:textSize="11sp"
-                android:drawableTop="@drawable/twouich_ic_search" android:drawablePadding="4dp"
-                android:drawableTint="@color/twouich_phone_nav_inactive"
-                android:textColor="@color/twouich_phone_nav_inactive" android:ellipsize="end" android:maxLines="1"
-                android:background="?android:attr/selectableItemBackground"
-                android:clickable="true" android:focusable="true"
-                android:contentDescription="Parcourir" android:onClick="twouichPhoneSearch" />
-            <TextView android:id="@+id/twouich_phone_nav_settings"
-                android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
-                android:gravity="center" android:text="Reglages" android:textSize="11sp"
-                android:drawableTop="@drawable/twouich_ic_settings" android:drawablePadding="4dp"
-                android:drawableTint="@color/twouich_phone_nav_inactive"
-                android:textColor="@color/twouich_phone_nav_inactive" android:ellipsize="end" android:maxLines="1"
-                android:background="?android:attr/selectableItemBackground"
-                android:clickable="true" android:focusable="true"
-                android:contentDescription="Reglages" android:onClick="twouichPhoneSettings" />
-        </LinearLayout>
-    </LinearLayout>
-</FrameLayout>
-"""
-    legacy_layout = phone.read_text(encoding="utf-8")
-    if "twouich_phone_act_bar" in legacy_layout:
-        legacy_layout = remove_phone_quick_action_layout(legacy_layout)
-        phone.write_text(legacy_layout, encoding="utf-8", newline="\n")
-        log("smartphone : ancienne rangée de quatre raccourcis retirée")
-    if phone.read_text(encoding="utf-8") != layout:
-        phone.write_text(layout, encoding="utf-8", newline="\n")
-        log("smartphone : shell tactile avec navigation basse épurée")
-    else:
-        log("déjà appliqué : shell tactile smartphone")
-
-    main = decoded / "smali/com/s0und/s0undtv/activities/MainActivity.smali"
-    if not main.is_file():
-        fail(f"activité principale absente : {main}")
-    source = main.read_text(encoding="utf-8")
-    original_source = source
-    methods = """
-.method public twouichPhoneHome(Landroid/view/View;)V
-    .locals 0
-    return-void
-.end method
-
-.method public twouichPhoneSearch(Landroid/view/View;)V
-    .locals 3
-    new-instance v0, Landroid/content/Intent;
-    invoke-direct {v0}, Landroid/content/Intent;-><init>()V
-    const-string v1, "com.s0und.s0undtv"
-    const-string v2, "com.s0und.s0undtv.activities.SearchActivity"
-    invoke-virtual {v0, v1, v2}, Landroid/content/Intent;->setClassName(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
-    invoke-virtual {p0, v0}, Landroid/app/Activity;->startActivity(Landroid/content/Intent;)V
-    return-void
-.end method
-
-.method public twouichPhoneSettings(Landroid/view/View;)V
-    .locals 3
-    new-instance v0, Landroid/content/Intent;
-    invoke-direct {v0}, Landroid/content/Intent;-><init>()V
-    const-string v1, "com.s0und.s0undtv"
-    const-string v2, "com.s0und.s0undtv.activities.SettingsActivity"
-    invoke-virtual {v0, v1, v2}, Landroid/content/Intent;->setClassName(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
-    invoke-virtual {p0, v0}, Landroid/app/Activity;->startActivity(Landroid/content/Intent;)V
-    return-void
-.end method
-"""
-    legacy = "invoke-virtual {v0, p0, v1, v2}, Landroid/content/Intent;->setClassName(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;"
-    current = "invoke-virtual {v0, v1, v2}, Landroid/content/Intent;->setClassName(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;"
-    source = source.replace(legacy, current)
-    # Une ancienne greffe a un descripteur vide, impossible à assembler.
-    # Normaliser aussi le gabarit ci-dessous avant toute insertion.
-    methods = methods.replace(
-        "startActivity(v0)V", "startActivity(Landroid/content/Intent;)V", 1
-    )
-    settings_template = re.search(
-        r"(?ms)^\.method public twouichPhoneSettings\(Landroid/view/View;\)V.*?^\.end method",
-        methods,
-    )
-    if settings_template is None or "startActivity(Landroid/content/Intent;)V" not in settings_template.group(0):
-        fail("navigation Réglages : appel startActivity(Intent) invalide dans le gabarit")
-    # Les callbacks ne font plus partie du gabarit; retirer aussi les anciennes
-    # versions injectées dans les arbres déjà patchés.
-    source = remove_phone_quick_action_methods(source)
-    if "twouichPhoneSearch" not in source:
-        source = source.rstrip() + methods + "\n"
-        log("smartphone : actions Recherche/Réglages branchées")
-    else:
-        # Une ancienne greffe avait l'appel startActivity(Intent) avec un
-        # descripteur de méthode vide : smali ne peut pas l'assembler.
-        settings_method = re.search(
-            r"(?ms)^\.method public twouichPhoneSettings\(Landroid/view/View;\)V.*?^\.end method",
-            source,
-        )
-        if settings_method and "startActivity(v0)V" in settings_method.group(0):
-            fixed = settings_method.group(0).replace(
-                "startActivity(v0)V", "startActivity(Landroid/content/Intent;)V", 1
-            )
-            source = source[:settings_method.start()] + fixed + source[settings_method.end():]
-    if source != original_source:
-        main.write_text(source, encoding="utf-8", newline="\n")
-        log("smartphone : navigation actualisée")
-    else:
-        log("déjà appliqué : actions de navigation smartphone")

@@ -720,6 +720,7 @@ PHONE_CHAT_GATE = (PHONE_CHAT_GATE_ANCHOR
                    # repliée à chaque appel sur un processus neuf — la disposition
                    # téléphone ne s'appliquait plus jamais, sans le moindre journal.
                    + "    if-eqz v1, :stacked_chat_shown\n"
+                   + "    invoke-direct {p0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichPhoneControlsAttach()V\n"
                    + "    invoke-direct {p0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichChatCollapse()V\n"
                    + "    return-void\n"
                    + "    :stacked_chat_shown\n")
@@ -901,6 +902,12 @@ PHONE_CHAT_FADE_GUARD = PHONE_CHAT_FADE_ANCHOR + _smali_lines(
     "    invoke-direct {p0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichPhoneChatOwnsFade()Z",
     "    move-result v0",
     "    if-eqz v0, :twouich_upstream_chat_fade",
+    "    # Téléphone : le bouton Montrer/Masquer le chat bascule l'état téléphone",
+    "    # (chat replié, compositeur et options restent visibles pour rouvrir).",
+    "    iget-boolean v1, p0, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichPipActive:Z",
+    "    if-nez v1, :twouich_phone_chat_v0_end",
+    "    invoke-direct {p0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichPhoneChatToggleState()V",
+    "    :twouich_phone_chat_v0_end",
     "    return-void",
     "    :twouich_upstream_chat_fade",
 )
@@ -954,7 +961,7 @@ CHAT_METHODS = r"""
 .end method
 
 .method private twouichChatCollapse()V
-    .locals 3
+    .locals 6
 
     # Chat replié : le bloc chat et la saisie disparaissent et la vidéo prend
     # tout l'écran. Replier n'a d'intérêt que si l'image en profite : mesuré le
@@ -995,8 +1002,10 @@ CHAT_METHODS = r"""
 
     invoke-virtual {v0, v2}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
 
-    # Le chat et la saisie sont RETIRÉS (GONE), pas seulement transparents :
-    # c'est tout l'intérêt du repli sur un écran de téléphone.
+    # Le chat est retiré (GONE) : c'est l'intérêt du repli. La saisie reste
+    # VISIBLE, ancrée en bas : sans elle, le bouton Options et le bouton
+    # Montrer/Masquer de la grille disparaîtraient avec le chat et le repli
+    # serait irréversible (le bouton dédié a été retiré en v1.0.12).
     const-string v0, "ChatRecycleView"
 
     invoke-direct {p0, v0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichPhoneView(Ljava/lang/String;)Landroid/view/View;
@@ -1018,9 +1027,41 @@ CHAT_METHODS = r"""
 
     if-eqz v0, :return_chat_collapse
 
-    const/16 v1, 0x8
+    # Hauteur conservée si elle est connue ; sinon wrap_content.
+    invoke-virtual {v0}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup$LayoutParams;
+
+    move-result-object v1
+
+    const/4 v2, -0x2
+
+    if-eqz v1, :chat_collapse_make_lp
+
+    iget v1, v1, Landroid/view/ViewGroup$LayoutParams;->height:I
+
+    if-lez v1, :chat_collapse_make_lp
+
+    move v2, v1
+
+    :chat_collapse_make_lp
+    new-instance v1, Landroid/widget/RelativeLayout$LayoutParams;
+
+    const/4 v3, -0x1
+
+    invoke-direct {v1, v3, v2}, Landroid/widget/RelativeLayout$LayoutParams;-><init>(II)V
+
+    const/16 v3, 0xc
+
+    invoke-virtual {v1, v3}, Landroid/widget/RelativeLayout$LayoutParams;->addRule(I)V
+
+    invoke-virtual {v0, v1}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
+
+    const/4 v1, 0x0
 
     invoke-virtual {v0, v1}, Landroid/view/View;->setVisibility(I)V
+
+    # Panneau d'émoticônes resté ouvert : la saisie repliée vient d'être reposée
+    # (largeur pleine, marge nulle) ; sans ce rappel le panneau la recouvrirait.
+    invoke-static {p0}, Lcom/twouich/phone/EmotePicker;->reapply(Landroid/app/Activity;)V
 
     :return_chat_collapse
     return-void
@@ -1119,6 +1160,16 @@ CHAT_METHODS = r"""
 
     move-result v1
 
+    # « Show chat on startup » (pref_show_chat -> champ e2) : quand il est
+    # désactivé, le chat démarre masqué comme sur la TV, sans effacer le choix
+    # mémorisé ; l'utilisateur peut le rouvrir par le bouton Montrer/Masquer.
+    iget-boolean v0, p0, Lcom/s0und/s0undtv/activities/PlayerActivity;->e2:Z
+
+    if-nez v0, :restore_pref_chat_ok
+
+    const/4 v1, 0x1
+
+    :restore_pref_chat_ok
     iput-boolean v1, p0, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichChatHidden:Z
 
     # Trace distincte de celle du toggle : « état relu » n'est pas « tap ».
@@ -1160,6 +1211,24 @@ CHAT_METHODS = r"""
     const/4 v0, 0x0
 
     :chat_toggle_hide
+    invoke-direct {p0, v0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichChatApply(Z)V
+
+    return-void
+.end method
+
+.method private twouichPhoneChatToggleState()V
+    .locals 2
+
+    # Bascule sans vue : appelée par le bouton Montrer/Masquer (V0 téléphone).
+    const/4 v0, 0x1
+
+    iget-boolean v1, p0, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichChatHidden:Z
+
+    if-eqz v1, :chat_toggle_state_hide
+
+    const/4 v0, 0x0
+
+    :chat_toggle_state_hide
     invoke-direct {p0, v0}, Lcom/s0und/s0undtv/activities/PlayerActivity;->twouichChatApply(Z)V
 
     return-void
@@ -1530,116 +1599,3 @@ LOGIN_METHODS = (
     "    return-void\n"
     ".end method\n"
 )
-
-CARD_LAYOUTS = ("lb_image_card_view.xml", "custom_image_card_view.xml",
-                "custom_image_card_view_texture_view.xml")
-
-CHANNEL_LAYOUTS = ("lb_fullwidth_details_overview.xml",
-                   "lb_fullwidth_details_overview_logo.xml", "lb_action_1_line.xml")
-
-# Gabarits de l'écran de chaîne (téléphone) : la surface de marque devient la
-# surface sombre de la marque, l'avatar devient un disque et le bouton d'action
-# devient une pilule. L'ordre compte : chaque motif est cherché dans le texte
-# courant, donc pas de chevauchement entre deux remplacements.
-# Chaque règle porte un MARQUEUR qui n'existe qu'une fois la greffe posée.
-# C'est lui qui rend le patch idempotent : ni `old in text` (le remplacement
-# contient souvent son motif, une seconde passe empilerait les attributs —
-# aapt2 a refusé le build du 23/10 sur un `duplicate attribute`), ni `new in
-# text` (la surface sombre est la même pour deux sites distincts, le second
-# serait sauté).
-PHONE_CHANNEL_LAYOUTS = {
-    "lb_fullwidth_details_overview.xml": (
-        ('android:background="?defaultBrandColor"',
-         'android:background="@drawable/twouich_phone_channel_card_bg"',
-         '<FrameLayout android:id="@id/details_frame" '
-         'android:background="@drawable/twouich_phone_channel_card_bg"'),
-        ('android:background="?defaultBrandColorDark"',
-         'android:background="@drawable/twouich_phone_channel_card_bg"',
-         'android:id="@id/details_overview_actions_background" '
-         'android:background="@drawable/twouich_phone_channel_card_bg"'),
-    ),
-    "lb_fullwidth_details_overview_logo.xml": (
-        ('android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true"',
-         'android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" '
-         'android:scaleType="centerCrop" android:background="@drawable/twouich_phone_avatar_bg" '
-         'android:clipToOutline="true"',
-         'android:background="@drawable/twouich_phone_avatar_bg"'),
-    ),
-    "lb_action_1_line.xml": (
-        ('<Button android:id="@id/lb_action_button" android:layout_width="wrap_content" android:layout_height="@dimen/lb_action_1_line_height" android:lines="1" style="?detailsActionButtonStyle"',
-         '<Button android:id="@id/lb_action_button" android:layout_width="wrap_content" android:layout_height="@dimen/lb_action_1_line_height" android:lines="1" '
-         'android:background="@drawable/twouich_phone_pill_bg" android:textColor="#ffffffff" '
-         'android:paddingStart="18dp" android:paddingEnd="18dp" android:minWidth="0dp" '
-         'style="?detailsActionButtonStyle"',
-         'android:background="@drawable/twouich_phone_pill_bg"'),
-    ),
-}
-
-# Dimens de l'écran de chaîne : (valeur amont, valeur téléphone). La valeur
-# amont est restaurée dans les qualifiers TV (values-sw600dp et values-sw540dp :
-# la Freebox Pop mesure 540 dp), même découpage que pour les layouts.
-PHONE_CHANNEL_DIMENS = {
-    "lb_details_v2_blank_height": ("160.0dp", "270.0dp"),        # bandeau 16:9
-    "lb_details_v2_left": ("270.0dp", "16.0dp"),                 # panneau calé à gauche
-    "lb_details_v2_logo_margin_start": ("128.0dp", "16.0dp"),    # avatar à gauche
-    "lb_details_v2_logo_max_width": ("150.0dp", "88.0dp"),
-    "lb_details_v2_logo_max_height": ("210.0dp", "88.0dp"),
-    "lb_details_v2_description_margin_start": ("24.0dp", "16.0dp"),
-    "lb_details_v2_description_margin_end": ("54.0dp", "16.0dp"),
-}
-
-TV_DIMEN_QUALIFIERS = ("values-sw600dp", "values-sw540dp")
-
-# Sites de peinture runtime de l'écran de chaîne, dans l'ordre où ils
-# apparaissent dans le fragment : la carte (`details_frame`) et la bande
-# d'actions sont repeintes avec la couleur de marque, ce qui annule la surface
-# sombre du gabarit. Le bouton de la première action (`{v2, v1}`, plus haut dans
-# le fichier) garde sa peinture : c'est l'accent de marque du bouton principal.
-CHANNEL_PAINT_CALLS = (
-    "invoke-virtual {v0, p1}, Landroid/view/View;->setBackgroundColor(I)V",
-    "invoke-virtual {v6, v2}, Landroid/view/View;->setBackgroundColor(I)V",
-    "invoke-virtual {v6, v7}, Landroid/view/View;->setBackgroundColor(I)V",
-    "invoke-virtual {v10, v3}, Landroid/view/View;->setBackgroundColor(I)V",
-    "invoke-virtual {v2, v1}, Landroid/view/View;->setBackgroundColor(I)V",
-    "invoke-virtual {v3, v2}, Landroid/view/View;->setBackgroundColor(I)V",
-)
-
-CHANNEL_PAINT_CALL = "invoke-virtual {vX, vY}, Landroid/view/View;->setBackgroundColor(I)V"
-
-CHANNEL_BANNER_CALL = ("invoke-virtual {%s, %s}, Landroidx/leanback/app/i;"
-                       "->i(Landroid/graphics/Bitmap;)V")
-
-CHANNEL_BANNER_CROP = ("invoke-static {%s, %s}, Lcom/twouich/phone/ChannelSkin;"
-                       "->banner(Landroid/content/Context;Landroid/graphics/Bitmap;)"
-                       "Landroid/graphics/Bitmap;")
-
-# Contexte du fragment pour le bandeau : l'ACTIVITE (`v()` = getActivity), pas
-# le champ `J1` (application context). Mesure du 23/10 : sur un ecran force en
-# 720x1280 par `wm size`, le contexte applicatif annoncait encore 720 dp (TV)
-# et le recadrage ne s'appliquait pas, alors que le contexte de vue, lui, voyait
-# bien 480 dp (c'est ce qui a rendu la carte sombre).
-CHANNEL_CONTEXT = ("invoke-virtual {p0}, Landroidx/fragment/app/f;->v()"
-                   "Landroidx/fragment/app/g;\n\n    move-result-object v12")
-
-# Cartes des panneaux du lecteur : listes (qualité, volume, vitesse, chapitres)
-# et aperçus de navigation. Toutes sont des CardView à 2 dp — 3 px à 240 dpi,
-# c'est-à-dire un coin droit à l'écran. Telephone : 14 dp.
-PLAYER_CARD_LAYOUTS = (
-    "viewholder_videoquality.xml",
-    "viewholder_volume_control.xml",
-    "viewholder_playbackspeed.xml",
-    "viewholder_vodchapter.xml",
-    "peek_card_stream.xml",
-    "peek_card_channel.xml",
-    "peek_card_game.xml",
-    "streamnavigation_preview.xml",
-    "streamnavigation_preview_multiview2.xml",
-)
-
-PLAYER_CARD_RADIUS_OLD = 'app:cardCornerRadius="2.0dp"'
-
-# `clipToOutline` rogne l'image et l'avatar des aperçus au bord arrondi. Il ne
-# suffit pas à arrondir les deux bandeaux d'aperçu eux-mêmes : leur fond est
-# repeint à l'exécution, voir la note en fin de `patch_phone_round_player_cards`.
-PLAYER_CARD_RADIUS_NEW = ('app:cardCornerRadius="14.0dp" '
-                          'android:clipToOutline="true"')

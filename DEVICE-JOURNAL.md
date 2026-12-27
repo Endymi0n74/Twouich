@@ -9,7 +9,7 @@ comment lire le verdict.
 ce fichier ; un renvoi à une section restée dans le guide s'écrit « `TEST-DEVICE.md` § 8.8 ».
 
 Ce fichier reprend § 0 (état de validation, preuves du 16/09 au 05/10/2026), § 0.3 (observation
-smartphone, 19–20/09/2026) et § 8.9 → § 8.27 (recettes et campagnes datées, 21/09 → 24/10/2026).
+smartphone, 19–20/09/2026) et § 8.9 → § 8.28 (recettes et campagnes datées, 21/09 → 26/12/2026).
 Le guide garde § 0.1, § 0.2, § 1 → § 7 et § 8.0 → § 8.8.
 
 Chaque campagne porte sa date dans son titre et finit par son verdict, ou par ce qu'elle n'a pas
@@ -2132,3 +2132,452 @@ n'apparaissent qu'au premier tap dans la fenêtre et disparaissent en ~3 s ; deu
 session. Ce qui marche à coup sûr : `am force-stop com.s0und.s0undtv` (le PiP meurt avec
 l'activité), puis relancer et rouvrir le direct — la préférence d'affichage survit, ce qui prouve
 la persistance mais **pas** le retour immédiat à la sortie du PiP.
+
+### 8.28 Page Recherche en portrait sur le téléphone déverrouillé : mesurée, deux défauts, corrigés (26/12/2026)
+
+Campagne sur le Xiaomi (Android 16, 1220×2712, 520 dpi), téléphone déverrouillé, build local
+`dist/Twouich_v1.0.32.apk` installé par `adb install -r` (session conservée : `firstInstallTime`
+2026-10-24 09:58:19 inchangé).
+
+**Constat de départ** (capture utilisateur du 26/12, 19:56) : ouvrir « Parcourir » (`SearchActivity`,
+lancée par l'onglet de la coquille) montre une page inutilisable en portrait. `SearchActivity`
+réutilisait les gabarits TV : sur 375 dp de large, le champ de 600 dp précédé de 56 + 52 + 70 dp
+sortait de l'écran dès x = 197 dp, la barre passait sous la barre d'état et l'indice était coupé
+(« Énoncez votre recherch »).
+
+**Mise en portrait pour la mesure** : le téléphone était posé en paysage et `SearchActivity` est
+déclarée `fullSensor` (elle suit le capteur, même rotation verrouillée). Trois réglages, rendus
+ensuite (`accelerometer_rotation` remis à 1, `wm set-ignore-orientation-request false`,
+`cmd window user-rotation free`) :
+
+```bash
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 0
+adb shell wm set-ignore-orientation-request true
+```
+
+`am start -n …/.activities.SearchActivity` est refusé depuis adb (`not exported`) : lancer par
+`monkey -p com.s0und.s0undtv -c android.intent.category.LAUNCHER 1`, puis taper l'onglet
+« Parcourir » (`twouich_phone_nav_search`).
+
+**Après le premier correctif (68 dp)** — `uiautomator dump` en portrait :
+
+| Vue | Bornes |
+|---|---|
+| `search_fragment` | `[0,0][1220,2712]` |
+| `lb_results_frame` | `[0,130][1220,2660]` (`fitsSystemWindows` : 130 px en haut, 52 px en bas) |
+| `lb_search_bar` | `[0,218][1220,414]` |
+| `lb_search_bar_speech_orb` | `[52,231][221,400]` |
+| `lb_search_bar_items` | `[260,225][1168,407]` |
+| `lb_search_text_editor` | `[312,280][1168,351]` |
+
+**Défaut trouvé à l'écran** : la barre est bonne, mais les résultats passent derrière elle.
+En-tête « Streams » `[0,272][1220,351]`, cartes `[24,392]` : la barre finit à 414. Cause :
+`lb_search_browse_rows_align_top` ancre le **bas** de l'en-tête de la première rangée à
+`haut du cadre + dimen` (130 + 68 dp = 351 px ✓). À 68 dp, l'en-tête commence à 272, donc sous
+l'orbe et la barre.
+
+**Correctif retenu : 120 dp** (390 px) → en-tête « Streams » `[0,441][1220,520]`, soit 27 px
+(8 dp) sous la barre ; « Channels » `[0,1173]`, « Games » `[0,1777]`. Mêmes bornes en paysage
+(`lb_results_frame` `[0,130][2582,1168]`, barre `[0,218][2582,414]`, « Streams » `[0,441][2582,520]`).
+La TV garde 147 dp (`values-sw600dp`, `values-sw540dp`).
+
+**Saisie et navigation** (build 120 dp, puis rejouées le 26/12 à 21:38 sur le build final après
+rebuild — commentaires seuls, SHA inchangé, réinstallé par `adb install -r`, `lastUpdateTime`
+21:38:52, `firstInstallTime` inchangé) : appui sur le champ → clavier ouvert
+(`mInputShown=true`), saisie « minecraft », Retour pour fermer le clavier → rangées « Streams »
+(2 cartes : VEGETTA777, xChocoBars), « Channels » (4 titres : Minecraft, minecrafthunter001,
+MinecraftPolska, MinecraftExpertDE), « Games » (5 titres : Minecraft, Story Mode, Dungeons, PSP,
+Dungeons II) ; dump de 106 nœuds, 0 `FATAL EXCEPTION` dans logcat. Retour → accueil
+(`FireTVMainActivity`) ; second Retour → lanceur. L'appui sur l'orbe bascule l'écoute (orbe
+rouge, indice « Énoncez votre recherche » ; capture du 26/12) et un second appui l'arrête
+(retour à l'orbe grise, indice « Rechercher »). Le rejeu confirme les mêmes bornes
+(barre `[0,218][1220,414]`, champ `[260,225][1168,407]`, texte `[312,280][1168,351]`,
+« Streams » `[0,441][1220,520]` ; orbe déclarée `[35,218][238,414]` à ce passage, même place
+à l'écran).
+
+**Rejeu du 26/12 après refactor (vers 22:26, téléphone déverrouillé par l'utilisateur)** :
+build `8090546a…` réinstallé à 21:59:19 (`adb install -r`, même SHA octet pour octet que
+celui mesuré à 21:38 ; `firstInstallTime` inchangé), `am force-stop` puis `monkey`, onglet
+« Parcourir » → `SearchActivity`. Bornes `uiautomator dump` : `lb_results_frame`
+`[0,130][1220,2660]`, barre `[0,218][1220,414]`, champ `[260,225][1168,407]`, texte
+`[312,280][1168,351]`, docks d'en-tête `Streams` `[0,441][1220,520]` (libellé
+`[52,441][245,520]`), `Channels` `[0,1173][1220,1252]`, `Games` `[0,1777][1220,1856]` ;
+saisie « minecraft » (clavier `mInputShown=true`), 11 titres, 0 `FATAL EXCEPTION`
+(la ligne `adbd` qui porte la commande `grep` elle-même est exclue du compte) ; Retour →
+`FireTVMainActivity`, second Retour → lanceur. Le temps de ce rejeu, le téléphone était
+posé en portrait, rotation libre (aucun réglage de rotation modifié).
+
+**Verdict** : page Recherche utilisable en portrait et en paysage sur le téléphone déverrouillé
+(build `8090546a…`, `dist/Twouich_v1.0.32.apk`, 11 328 043 o) ; le refactor de
+`patch_phone_search()` ne change pas le rendu (APK identique). Ce qui reste non vu sur appareil
+déverrouillé : Réglages, page de chaîne, lecteur ; l'accueil n'a que des bornes et des captures
+(portrait 26/12).
+
+### 8.29 Sélecteur d'émoticônes du chat téléphone : mesuré sur le téléphone (26/12/2026)
+
+Build `e038eb8e…` (`dist/Twouich_v1.0.32.apk`, 11 336 394 o, versionCode 179),
+réinstallé par `adb install -r` (session conservée), sur le Xiaomi 24095PCADG
+(Android 16, 1220×2712, 375 dp de large, densité 3,25), téléphone déverrouillé.
+Parcours : Accueil → carte live « Antistar » (la chaîne du direct des captures)
+→ `PlayerActivity`, chat connecté (« Welcome in Antistar's chat! »).
+
+**Avant ouverture** (aucune greffe visible) : `ET_SendMessage`
+`[26,2487][697,2624]`, bouton « Émoticônes » `[717,2478][873,2634]`
+(`ImageButton`, content-desc), « Envoyer le message » `[887,2478][1043,2634]`,
+« Options du lecteur » `[1057,2478][1213,2634]`, dernier message du chat
+`[0,2380][1220,2449]`.
+
+**Ouverture** (appui sur « Émoticônes ») : panneau en bas de l'écran ;
+onglets « Souvent utilisées » `[26,1906][372,2049]`, « Toutes »
+`[372,1906][538,2049]`, « Clavier » `[1021,1906][1207,2049]` ; la saisie
+remonte au-dessus du panneau (`ET_SendMessage` `[26,1733][697,1870]`, bouton
+« Émoticônes » `[717,1724][873,1880]`) et le chat se raccourcit
+(`[0,1551][1220,1620]` pour le premier message visible). Capture : panneau et
+saisie bien séparés, accent `#BF94FF` sur l'onglet actif, « Clavier » en
+violet à droite, cellules image + code.
+
+**Onglets** :
+- « Souvent utilisées » à vide : « Aucune émoticône utilisée pour l'instant.
+  Touchez Toutes pour en choisir. »
+- « Toutes » : grille de 5 colonnes, 15 cellules montées (code trié de
+  `(7TV)` à `BroBalt`), chaque cellule `LinearLayout` cliquable avec
+  content-desc = code, image 40 dp (Glide) et code 10 sp dessous ; le
+  défilement donne la suite.
+- Appui sur la cellule `7Cinema` : `ET_SendMessage` passe à `7Cinema ` (sans
+  envoi) ; appui sur `(7TV)` : le champ affiche `(7TV) 7Cinema ` (insertion au
+  curseur). « Souvent utilisées » liste alors `(7TV)` puis `7Cinema` (plus
+  récent en tête) et la liste survit à une réinstallation `adb install -r`
+  (préférences privées `twouich_emotes`, clé `recent`).
+
+**Fermeture** :
+- « Clavier » : panneau masqué, IME ouvert, saisie remontée à
+  `[26,1514][697,1651]` ; Retour ferme l'IME, la saisie revient à
+  `[26,2487][697,2624]`.
+- Second appui sur le bouton « Émoticônes » (à sa position remontée
+  `[717,1724][873,1880]`) : panneau masqué, saisie revenue à
+  `[26,2487][697,2624]`.
+- Appui sur le champ de saisie : panneau masqué, clavier ouvert, texte conservé.
+
+**Défauts trouvés à l'écran pendant la mise au point, corrigés avant le build
+final** :
+1. Branchements smali `if-eqz`/`if-nez` inversés dans la première version
+   d'`EmotePicker.smali` : le panneau ne s'ouvrait pas (la garde de `toggle`
+   renvoyait aussitôt), puis un garde inversé a provoqué
+   `NullPointerException: getVisibility() on a null object reference`
+   (relevé dans `logcat -b crash`) ; même faute dans `A6/g.twouichEmotes()`
+   (`if-nez` sur `l0` renvoyait `null`), dans `loadRecent` (`isEmpty`) et dans
+   `closePanel` (`getVisibility`, la saisie restait remontée après fermeture
+   par le bouton) ; le listener unique était sauté (`if-nez` au lieu d'`if-eqz`).
+2. Géométrie : ancrer le panneau avec `layout_above="@id/SendMessageWindow"`
+   + `alignParentBottom` le collait en bas et le dessinait par-dessus la
+   saisie et le chat (saisie et messages masqués sur capture). Retenu :
+   panneau ancré en bas, `adjustLayout` remonte la saisie de la hauteur du
+   panneau (232 dp = 754 px) par sa marge basse et raccourcit le chat
+   d'autant, puis rend la place à la fermeture.
+
+**Verdict** : sélecteur d'émoticônes opérationnel sur le téléphone (build
+`e038eb8e…`), 0 `FATAL EXCEPTION` sur le parcours complet. La TV n'est pas
+touchée par la greffe (aucune vue « émoticônes » dans `layout-television`,
+`layout-sw600dp`, `layout-sw540dp` ; vérifié par `test_apk.py` et
+`test_smali_branches.py`) ; aucun appareil TV n'a été utilisé pour cette
+passe. Non fait et non simulé : points de chaîne, récompenses et série de
+visionnage (l'app n'a pas d'accès API Twitch ; `EVOLUTIONS.md` n° 9) ; les
+émotes natives Twitch (tags IRC) restent hors de la grille.
+
+### 8.30 Chat téléphone complet : émotes natives, récompenses, pause (27/12/2026)
+
+Build `5736f256…` (`dist/Twouich_v1.0.32.apk`, 11 344 750 o, versionCode 179),
+réinstallé par `adb install -r` (session conservée) sur le Xiaomi 24095PCADG
+(Android 16, 1220×2712, 375 dp, densité 3,25), téléphone déverrouillé.
+Parcours : Accueil → carte « Top Streamers » TheBurntPeanut (en direct) →
+`PlayerActivity`, chat actif.
+
+**Compositeur téléphone** : [Récompenses 7..163][champ 196..697][Émoticônes
+717..873][Envoyer 887..1043][Options 1057..1213] sur y 2478..2634 ; le hint
+« Envoyer un message » reste lisible.
+
+**Récompenses** :
+- Appui sur « Récompenses » → dialogue « Récompenses de TheBurntPeanut » et
+  récompenses réelles de la chaîne (`Sound Alert: Applause` 500 points ·
+  Désactivée, `Sound Alert: Mario Death` 1 000 points · Désactivée, `On Stream
+  Speech` 10 000 points · Désactivée, etc.), sans ligne « null » parasite.
+- Journal : `recompenses : token=oui http=401 reponse=null` puis
+  `recompenses : repli anonyme http=200 ok=oui` : le jeton `User/TOKEN` du
+  téléphone existe mais Twitch le refuse ; le repli anonyme ramène les
+  récompenses. Le panneau affiche « Connectez-vous à Twitch (Réglages) pour
+  voir votre solde et votre série de visionnage. » — aucun solde ni série
+  inventés.
+- Fermeture par ✕ ; ouvrir les émotes ferme le panneau (et réciproquement).
+
+**Émotes natives Twitch** :
+- Journal `emote native : LUL`, `PogChamp`, `Kappa`, `4Head`, `<3`,
+  `tbpeanut…` (code lu dans le message, URL native) ; `emotes natives : N`
+  à l'ouverture du sélecteur (N = 5 à 7 selon les messages reçus).
+- « Toutes » : la rangée L affiche `LUBBERS`, `LuL`, `LUL`, `LULUncommon` —
+  l'émote native `LUL` est bien présente.
+- Appui sur `LUL` (centre 854, 2458) → `ET_SendMessage` contient `LUL `
+  (code + espace, sans envoi). « Souvent utilisées » montre alors `LUL` en
+  tête, devant `(7TV)` et `7Cinema`.
+
+**Pause du chat** :
+- Options du lecteur → la `ButtonGrid` téléphone montre 15 boutons sur
+  3 rangées ; « Pause du chat » est en 3e rangée `[310,2322][440,2452]`
+  (hauteur de grille portée à 3 rangées, plus de `GridLayout` rogné).
+- Appui : « Chat is paused » en rouge en bas du chat, messages figés
+  (captures à 0,8 s et 4,8 s identiques dans la zone chat) ; nouvel appui :
+  « Chat is resumed » en rouge et le chat repart (nouveaux messages).
+- La grille reste affichée après l'appui ; un appui sur « Options du
+  lecteur » la masque.
+
+**Défauts corrigés pendant la mise au point** : `.locals 1` avec `v1`
+(`VerifyError` dans `EmotePicker.closeIfOpen`), `Landroid/app/Window` au lieu de
+`Landroid/view/Window` (`NoSuchMethodError` à l'ouverture des récompenses),
+`LinearLayout$MarginLayoutParams` inexistant (`ClassNotFoundException` au
+rendu des tuiles), branches `if-eqz`/`if-nez` et `if-le` inversées dans
+`ChannelRewards`/`EmotePicker` (panneau figé, émotes natives non fusionnées,
+comparaisons de bornes), `optString` Android rendant « null » pour un prompt
+JSON nul, bouton de pause placé dans une 3e rangée rognée par la hauteur
+allouée à 2 rangées (logcat `GridLayout ... inconsistent`).
+
+**Vérifications hors écran** : `test_smali_branches.py` 93/93 ;
+`test_apk.py` 88 ✅ ; build 288 contrôles OK ; `test_phone_shell.py` 79 OK ;
+`run_tests.py --check` ; portée CI 19/19 ; `bash patch/test-selftest.sh`
+SELF-TEST VERT 31/31 ; 0 `FATAL EXCEPTION` dans `logcat -b crash` sur tout
+le parcours ; aucun message d'erreur Twouich pendant le direct.
+
+**Verdict** : le chat téléphone expose le sélecteur complet (BTTV/FFZ/7TV + émotes natives Twitch avec insertion code+espace), le panneau Récompenses
+avec les récompenses publiques réelles et la pause du chat ; le solde, le
+bonus et la série de visionnage restent bloqués par le refus HTTP 401 du jeton
+détenu (`EVOLUTIONS.md` n° 9). La TV n'est pas touchée (aucun appel visible
+côté TV : `recordNative` sans contexte ne fait rien, aucun layout TV modifié ;
+gardes `test_apk.py` et `test_smali_branches.py` vertes).
+
+### 8.31 Panneau d'émoticônes en rotation, peau du chat au démarrage : peintres amont et polarités (27/12/2026)
+
+Build `01fe2831…` (`dist/Twouich_v1.0.33.apk`, 11 349 013 o, versionCode 180,
+300 contrôles, `test_smali_branches.py` 96/96), reconstruit à 09:25. Le Xiaomi
+24095PCADG (Android 16, 1220×2712, 375 dp, densité 3,25, `QOGQ694DEE5PLBGI`)
+a servi une partie de la journée puis s'est **déconnecté d'ADB** vers 09:17
+(`adb devices` ne montre plus que l'émulateur BlueStacks `127.0.0.1:5555`,
+720×1280, 240 dpi, 480 dp, Android 13, sans session Twitch).
+
+**Rotation du panneau d'émoticônes (vérifié à l'écran sur le Xiaomi) :**
+
+- Défaut mesuré avant correctif : en paysage simulé (`adb shell wm size
+  2712x1220`), le panneau restait ancré en bas et recouvrait la saisie —
+  panneau `[0,414][2712,1168]` sur saisie `[2041,995][2189,1132]`.
+- Correctif : `EmotePicker.reapply(Activity)` (retrouve le panneau depuis
+  l'activité, sort s'il est masqué ou de hauteur ≤ 0) et `syncWidth(Activity)`
+  (largeur de la saisie par `ALIGN_PARENT_RIGHT`, règle `0xb`, et non `0x13`),
+  appelés par l'épilogue de `twouichPhoneStackedLayout()` et par
+  `twouichChatCollapse()` ; `openPanel` passe aussi par `syncWidth`.
+- Vérifié à l'écran : paysage panneau ouvert calé au-dessus de la saisie,
+  retour portrait (`wm size reset`), repli du chat, « Show/hide chat »,
+  « Show chat on startup ».
+
+**Peau du chat Default + 60 % :**
+
+- Constat à l'écran : fond `(0,0,0)` sous la vidéo au lieu de la peau
+  `twouich_phone_chat_bg` (`#18181b`) ; histogramme de la zone chat :
+  1 652 577 px `(0,0,0)` ; journaux : `u2=Default K2=PERC_60 L2=0x7f06002c
+  skin=0x7f080202` (drawable résolu) ; AXML compilé : `ChatRecycleView` (`E`,
+  `0x7f0b0023`) porte bien `@drawable/twouich_phone_chat_bg`,
+  `ChatRecycleView2` (`F`) masqué (GONE).
+- Après un cycle du bouton « Fond du chat » (Q0 Default → Grey → Black →
+  Default), la peau apparaissait : zone chat `(15,15,17)` sur 1 239 437 px
+  (lignes `txtMessage` à `@color/black_opacity_45p` par-dessus la peau) et
+  `(24,24,27)` sur 115 882 px (peau visible dans les trous). Le PNG TV `k.d`
+  (`chat_background.png`, 450×1080, opaque, gris 64..95) donne le rendu
+  « Grey » (39..60 sous les lignes).
+- Démarrage à froid (`am force-stop` puis deep link `s0undtv://stream` +
+  `--es user_login theburntpeanut`) : captures toutes les ~1 s — splash
+  (19,12,31) à 0,6–1,0 s, fondu (6,4,11) à 1,5 s, puis `(0,0,0)` de 2,5 s à
+  11,7 s. Journaux du build de 09:06 : 5 appels `tint call` à
+  03.746–04.001 s, aucun `H.w` ni `K.h`.
+- Instrumentation temporaire de `work/decoded` (hors `dist/` ;
+  `String.concat` statique indisponible sur ART → `StringBuilder`) : sur
+  BlueStacks, `H0 u2=Default` puis `H0 l2` (branche `Default` de `H0()` :
+  `setBackgroundColor(L2[0])`, voile noir sur fond de fenêtre noir =
+  `(0,0,0)`), puis 4 × `tint call` + `tint E null` : le helper sortait sur
+  `E` non nul — `if-nez v0, :tw_phone_tint_done` saute quand `v0 != 0` ; même
+  inversion sur `u2` (`if-nez v1, :tw_phone_tint_default`, branches
+  Black/Grey inatteignables).
+- Correctif (09:25) : `if-eqz` sur `E` nul et sur `u2` nul dans
+  `twouichPhoneChatTint()` (`patch/patchlib/telephone.py`, 2 462 lignes) ;
+  crochets idempotents `PlayerActivity$H.w()` (branche `Default`) et
+  `PlayerActivity$K.h()` (`:cond_0`) après la peinture amont ; garde TV
+  `if-ge` sur `smallestScreenWidthDp` (`0x258`). `test_smali_branches.py` :
+  nouveau contrôle sur les crochets et les polarités → 96/96. Build
+  300 contrôles OK.
+- **Statut** : le build `01fe2831…` est installé sur BlueStacks
+  (`adb install -r` Success, 0 `FATAL EXCEPTION` au lancement) ; **la
+  vérification à l'écran du démarrage à froid sur le Xiaomi n'a pas pu être
+  rejouée** (téléphone déconnecté d'ADB à 09:17 ; BlueStacks sans session
+  Twitch n'affiche pas le lecteur). La peau après le bouton « Fond du chat »
+  avait été vue sur le Xiaomi avec un build antérieur au refactor du helper
+  (avant la correction des polarités) ; elle n'a pas été revue depuis.
+  Préférences du téléphone
+  à la déconnexion : `prefs_chat_background` = Default, opacité 60 %
+  (`pref_chat_background_opacity` = « 6 »), « Show chat on startup » actif.
+  À refaire dès que le téléphone est rebranché : démarrage à froid (peau
+  `(24,24,27)` attendue sous les lignes `(13,13,15)`), rotation, cycle
+  Grey/Black/Default. → **Fait le 27/12 vers 10:27** (téléphone rebranché à
+  10:24) : voir « Vérification à l'écran du build `8ad072eb…` » plus bas.
+
+**Vérifications hors écran du build `01fe2831…`** : `test_smali_branches.py`
+96/96 ; `test_apk.py` 89 ✅ (`ALLOW_UPDATE_JSON_LAG=1`) ; build 300 contrôles
+OK ; `test_phone_shell.py` 79 OK ; `test_sync_readme.py` 29 OK ;
+`run_tests.py --check` (25 entrées) ; CI 19/19 ; `check-secrets.py` 0 secret ;
+0 `FATAL EXCEPTION` au lancement sur BlueStacks.
+
+**Passe d'audit du 27/12 (vers 10:00) — cycle d'opacité et crochets `R0()`/`H0()`** :
+
+- Rapport d'audit : `twouichPhoneCycleChatOpacity()` appelait `R0()` sans
+  rappeler `twouichPhoneChatTint()` ; le cycle d'opacité jusqu'à 60 % en
+  Default (`K2` ordinal 6) repeignait `E` avec `L2[0]` (voile TV) au lieu de
+  la peau. `PlayerActivity.R0()` (bouton « Opacité du chat », `a1()`
+  pswitch_0) et `PlayerActivity.H0()` (thème du démarrage, `L0()` en fin de
+  `onCreate`) peignaient aussi `E` sans règle téléphone.
+- Code (`patch/patchlib/telephone.py`, 2 530 lignes) :
+  `twouichPhoneCycleChatOpacity()` appelle `twouichPhoneChatTint()` après
+  `R0()` ; `_hook_chat_tint_after_paints()` (appelé par `write_player`,
+  point d'écriture unique du lecteur) pose un crochet idempotent avant
+  chaque `return-void` de `R0()` (un seul) et `H0()` (deux : branche
+  `Default` → `L2[0]`, autre → `k.d`), mêmes marqueurs `# [Twouich] peau
+  telephone du fond du chat` que `$H.w()`/`$K.h()`. Relu dans l'arbre
+  compilé `work/decoded` : `R0()` 1 appel `twouichPhoneChatTint`, `H0()`
+  2 appels ; bouton Opacité `R0()` puis teinte.
+- Contrôles : 3 contrôles de l'arbre compilé dans `controles.py`
+  (659 lignes) — garde `twouichTvInterface()Z` + `move-result v2` +
+  `if-nez v2, :tw_phone_tint_done` dans `twouichPhoneChatTint`, seuil
+  `smallestScreenWidthDp` unique dans `twouichTvInterface`, polarités
+  `if-eqz`, crochets `R0()`/`H0()`, appels des deux boutons → build
+  **303 contrôles OK**. `test_smali_branches.py` : nouveau contrôle
+  « fond du chat : le cycle d'opacité et le thème de démarrage passent par
+  la teinte » → 97/97.
+- Audit (unique) : `_hook_chat_tint_after_paints()` ne retirait qu'un bloc
+  de marqueurs alors que `H0()` en porte deux (2, puis 3, puis 4 appels sur
+  un arbre réutilisé). Corrigé : boucle `while` qui retire tous les blocs,
+  `fail()` si un appel subsiste hors marqueur, message du contrôle précisant
+  le nombre trouvé et le nombre attendu, test comportemental à deux passes
+  dans `test_smali_branches.py` (R0 1/1, H0 2/2, 2e passe sans changement).
+  Rebuild sur arbre neuf : SHA inchangé `8ad072eb…`, 303 contrôles OK.
+- Build : `dist/Twouich_v1.0.33.apk`, 11 349 013 o, SHA-256
+  `8ad072eb0602e38c3c2b1fbfa192922f9e4df3f1a87b5e95e4fd5f4ed3cea19e`.
+  Installé sur BlueStacks (`adb install -r` Success, 0 `FATAL EXCEPTION`
+  au lancement, `versionName=v1.0.33`).
+- **Xiaomi (QOGQ694DEE5PLBGI) absent d'ADB vers 10:00, de retour à 10:24** :
+  vers 10:00, `adb devices -l` ne montrait que BlueStacks (`emulator-5554`,
+  `127.0.0.1:5555`, après `adb kill-server`/`start-server`),
+  `Get-PnpDevice` ne voyait aucun périphérique USB Xiaomi (`VID_2717`) ni
+  ADB et `adb mdns services` était vide. À 10:24, le téléphone réapparaît
+  dans `adb devices -l` (`QOGQ694DEE5PLBGI device product:malachite_eea
+  model:24095PCADG`) : le build `8ad072eb…` y est installé à 10:25
+  (`adb install -r` Success, `versionName=v1.0.33`). Vérification à
+  l'écran ci-dessous.
+
+**Vérifications hors écran du build `8ad072eb…`** : `test_smali_branches.py`
+97/97 ; `test_apk.py` 89 ✅ (`ALLOW_UPDATE_JSON_LAG=1`) ; build 303 contrôles
+OK ; `test_phone_shell.py` 79 OK ; `test_sync_readme.py` 29 OK ;
+`test_run_tests_check.py` 33/33 ; `test_script_paths.py` 83/83 ;
+`test_update_check.py` 26/26 ; `test_vaft.py` 20/20 ; `run_tests.py --check`
+(25 entrées) ; CI 19/19 ; `check-secrets.py` 0 secret.
+
+**Vérification à l'écran du build `8ad072eb…` sur le Xiaomi (27/12, 10:25–10:30)** :
+
+- Installation : `adb install -r dist/Twouich_v1.0.33.apk` → Success ;
+  `dumpsys package` : `versionName=v1.0.33` ; téléphone éveillé et
+  déverrouillé (`mWakefulness=Awake`, `mDreamingLockscreen=false`).
+- Self-test au lancement : `Twouich : SELFTEST 31/31 verifications, flux
+  filtre : 328 octets`.
+- Chaîne : `theburntpeanut` est hors ligne à 10:25 (toast « Selected stream
+  is not online anymore! », retour au lanceur) ; direct de test choisi par
+  GQL anonyme : `zacknani` (en direct, 627 spectateurs).
+- **Démarrage à froid** (`am force-stop com.s0und.s0undtv`, puis deep link
+  `s0undtv://stream` + `--es user_login zacknani`, capture à 8 s) :
+  `mCurrentFocus=PlayerActivity` ; zone du chat (0,960,1220,2560) :
+  `(24,24,27)` sur 3 849 des 4 880 échantillons (79 %), et (0,1000,1220,2000)
+  à 100 % `(24,24,27)` — la peau `#18181b` (et non `(0,0,0)` comme au build
+  de 09:06). Vidéo en haut, peau à coins arrondis en dessous, message
+  « Welcome in zacknani's chat! ».
+- **Bouton « Fond du chat »** (grille d'options : « Options du lecteur »
+  `[1057,2478][1213,2634]`, boutons « Fond du chat » `[440,2322][570,2452]`
+  et « Opacité du chat » `[570,2322][700,2452]` ; la grille reste ouverte
+  après chaque appui), mesure de (0,1000,1220,2000) :
+  - appui 1 → Grey : dominantes `(79,78,79)` / `(80,79,80)` / `(81,80,81)`
+    (drawable TV `k.d`) ;
+  - appui 2 → Black : `(0,0,0)` 100 % (3 050/3 050) ;
+  - appui 3 → Default : **`(24,24,27)` 100 %** (peau retrouvée).
+- **Bouton « Opacité du chat »** (Default, départ 60 %) : appuis 1 à 10 →
+  (0,1000,1220,2000) à `(0,0,0)` 100 % (voile TV `L2[0]` sur fond noir,
+  Default + opacité ≠ 60 %) ; **11e appui (retour à 60 % en Default) →
+  `(24,24,27)` 100 %**, la peau remplace le voile TV. Règle du « Done » :
+  vérifiée.
+- **Rotation** : `wm size 2712x1220` → paysage 2712×1220, chat à droite
+  (moitié droite dominante `(24,24,27)` sur 938/1 000 échantillons, vidéo à
+  gauche, grille d'options inchangée) ; `wm size reset` → retour portrait
+  1220×2712, zone (0,1000,1220,2000) à 100 % `(24,24,27)`. `wm size` final :
+  `Physical size: 1220x2712`.
+- **Stabilité** : 0 `FATAL EXCEPTION` dans `logcat` sur toute la passe
+  (lancements, cycles Fond et Opacité, rotation).
+
+**Deuxième passe de nettoyage du 27/12 (10:37–10:40) — garde en tête de `twouichPhoneChatTint`, helpers uniques** :
+
+- Code : `twouichPhoneChatTint()` commence par la garde `twouichTvInterface()` ;
+  le gabarit porte la directive d'une ligne `# twouich-garde-tv:tw_phone_tint_done`,
+  remplacée par `invoke-direct
+  ...->twouichTvInterface()Z` + `move-result v2` + `if-nez v2,
+  :tw_phone_tint_done` par `use_tv_interface_guard()` (une directive sans
+  étiquette échoue ; l'invariant de `write_player` compte les seuils dp
+  restants) : plus aucun `getResources()`/`getConfiguration()` avant la
+  garde, ni sur TV ni sur téléphone (relu dans l'arbre compilé :
+  `getConfiguration` et `smallestScreenWidthDp` absents de la méthode, un seul
+  `smallestScreenWidthDp:I` dans `PlayerActivity.smali`, celui de
+  `twouichTvInterface`).
+- Helpers : `tint_hook()` (marqueurs + appel) et `strip_tint_hooks()` (boucle
+  sur tous les blocs, `fail()` si un appel reste hors marqueur) vivent seuls
+  dans `patch/patchlib/telephone.py` (2 557 lignes) et servent le crochet
+  générique `R0()`/`H0()` (`_hook_chat_tint_after_paints`) comme
+  `$H.w()`/`$K.h()` (`patch_smartphone_ux`) ; plus de copie `tint_begin`/
+  `tint_finish`.
+- Contrôles : `controles.py` (669 lignes) exige la garde en première
+  instruction compilée de `twouichPhoneChatTint` (en plus de la garde TV, du
+  seuil unique, des polarités, des crochets et des boutons) ; toujours 3
+  contrôles compilés → build **303 contrôles OK** ; `test_smali_branches.py`
+  98/98 (nouveau contrôle : directive sans lecture de configuration, sortie
+  de `use_tv_interface_guard()` = garde en tête, refus d'une directive sans
+  étiquette, `strip_tint_hooks()`/`tint_hook()` uniques, double passe R0 1/1
+  et H0 2/2).
+- Audit unique : la sentinelle à lignes mortes (`const/16 v2, 0x258` +
+  `if-ge` aux registres non définis avant réécriture) est remplacée par la
+  directive d'une ligne ; `use_tv_interface_guard()` échoue sur directive
+  sans étiquette ; le message de l'invariant donne le nombre de seuils dp
+  trouvés (0 = réécriture ou directive manquante). Rebuild sur arbre neuf :
+  smali compilé identique (la directive produit les mêmes 3 lignes), SHA
+  inchangé `20321428…`, 303 contrôles OK.
+- Build : `dist/Twouich_v1.0.33.apk`, 11 349 013 o, SHA-256
+  `20321428d1ba751e35dec9c85c6a24ae69a7deb5f70391706aeb82aac28ffd4a`
+  (remplace `8ad072eb…`).
+- **Xiaomi joignable** (`QOGQ694DEE5PLBGI`, éveillé, déverrouillé) :
+  `adb install -r` → Success, `versionName=v1.0.33` ; lancement à froid
+  (`am force-stop` + deep link `s0undtv://stream` + `--es user_login zacknani`,
+  direct en cours à 704 spectateurs) : `Twouich : SELFTEST 31/31 verifications,
+  flux filtre : 328 octets`, `mCurrentFocus=PlayerActivity` ; zone du chat
+  (0,960,1220,2560) : `(24,24,27)` sur 4 270 des 4 880 échantillons, et
+  (0,1000,1220,2000) à 100 % `(24,24,27)`.
+- Grille d'options (mêmes coordonnées) : « Fond du chat » → Grey
+  `(79,78,79)`…, Black `(0,0,0)` 100 %, Default `(24,24,27)` 100 % ;
+  « Opacité du chat » → appuis 1 à 10 : `(0,0,0)` 100 % (voile TV), **11e
+  appui (retour à 60 % en Default) : `(24,24,27)` 100 %**.
+- 0 `FATAL EXCEPTION` sur le Xiaomi pendant la passe ; BlueStacks : build
+  `20321428…` installé (`adb install -r` Success, 0 `FATAL EXCEPTION` au
+  lancement). Téléphone laissé sur le lecteur, grille fermée, peau affichée.
+
+**Vérifications hors écran du build `20321428…`** : `test_smali_branches.py`
+98/98 ; `test_apk.py` 89 ✅ (`ALLOW_UPDATE_JSON_LAG=1`) ; build 303 contrôles
+OK ; `test_phone_shell.py` 79 OK ; `test_sync_readme.py` 29 OK ;
+`test_run_tests_check.py` 33/33 ; `test_script_paths.py` 83/83 ;
+`test_update_check.py` 26/26 ; `test_vaft.py` 20/20 ; `run_tests.py --check`
+(25 entrées) ; CI 19/19 ; `check-secrets.py` 0 secret.
+

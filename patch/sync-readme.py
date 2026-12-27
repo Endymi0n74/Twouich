@@ -7,11 +7,15 @@
 # restés sur l'APK précédent, et — pire — le miroir anglais README.en.md
 # resté trois releases de retard sans que rien ne crie (le script ne
 # lisait que le README français). Ce script fait tenir le tout sous
-# quatre règles :
+# cinq règles :
 #
 #   1. le bloc « Télécharger/Download … / adb install -r … » de CHAQUE
 #      README (FR et EN) pointe l'APK de la version la PLUS RÉCENTE du
-#      CHANGELOG (URL exacte du tag) ;
+#      CHANGELOG. La forme suit la publication : si cette version est
+#      dans update.json (release en ligne), le bloc est un lien vers
+#      l'asset du tag ; sinon (version locale, non publiée) le bloc
+#      décrit un build local SANS URL de release — l'URL n'apparaît que
+#      pour une version réellement publiée ;
 #   2. chaque entrée « ## vX.Y.Z » du CHANGELOG a sa section dans le
 #      README FR, SAUF si le README n'en contient plus aucune (opt-out :
 #      une édition qui retire toutes les sections désactive cette règle —
@@ -24,11 +28,13 @@
 #      dans WHATS_NEW_EN ci-dessous, et --check refuse un miroir en
 #      retard, en dérive, ou sans traduction déclarée.
 #   4. CHAQUE README porte UNE SEULE version : la plus récente du
-#      CHANGELOG, partout — lien « Télécharger/Download », commande adb
-#      et section « Nouveautés / What's new » portent exactement
-#      la même. Toute occurrence résiduelle d'une autre version dans ces
-#      positions possédées est un défaut (le miroir EN est resté trois
-#      releases en v1.0.20 sans que rien ne crie).
+#      CHANGELOG, partout — ligne d'installation (« Télécharger … » /
+#      « Download … » si publiée, « Version locale, non publiée … » /
+#      « Local, unpublished build … » sinon), commande adb et section
+#      « Nouveautés / What's new » portent exactement la même. Toute
+#      occurrence résiduelle d'une autre version dans ces positions
+#      possédées est un défaut (le miroir EN est resté trois releases en
+#      v1.0.20 sans que rien ne crie).
 #   5. rien d'autre n'est possédé : les sections historiques (prose,
 #      images, reformulations) ne sont jamais réécrites — la v1.0.1 du
 #      README contient par exemple une capture que le CHANGELOG n'a pas,
@@ -39,6 +45,13 @@
 #                         des deux README.
 # Mode `--check`        : ne modifie rien, sort en 1 si un README dévie
 #                         (utilisé par la CI).
+#
+# Publication : `update.json` (racine) fait foi. Après avoir poussé
+# `update.json` avec la nouvelle version, RELANCER ce script : le bloc
+# d'installation des deux README passe de la phrase « Version locale, non
+# publiée » au lien de la release, puis commiter les README (sinon la CI
+# échoue sur `--check`). Avant publication, aucune URL de release n'est
+# écrite dans les README.
 #
 # Convention : une puce de CHANGELOG commençant par « version » (ex.
 # « version de maintenance… ») est une note de projet, pas une
@@ -52,6 +65,7 @@
 #          (fichiers absents…).
 # ═══════════════════════════════════════════════════════════════════════
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -60,12 +74,27 @@ ROOT = Path(__file__).resolve().parents[1]
 README_PATH = ROOT / "README.md"
 README_EN_PATH = ROOT / "README.en.md"
 CHANGELOG_PATH = ROOT / "CHANGELOG-twouich.md"
+UPDATE_JSON_PATH = ROOT / "update.json"
 REPO = "Endymi0n74/Twouich"
 
+# Version publiée (présente dans update.json) : lien vers l'asset de la release.
 FR_LINK_SENTENCE = (
     "Télécharger [`{apk}`]({url}) depuis la release publiée."
 )
 EN_LINK_SENTENCE = "Download [`{apk}`]({url}) from the published release."
+# Version locale absente de update.json : décrite comme telle, aucune URL de
+# release (le lien mènerait à une 404 tant que la release n'existe pas).
+FR_LOCAL_SENTENCE = (
+    "Version locale, non publiée : `{apk}` n'est pas encore rattachée à une "
+    "release (build local depuis le dépôt, voir `CHANGELOG-twouich.md`)."
+)
+EN_LOCAL_SENTENCE = (
+    "Local, unpublished build: `{apk}` is not attached to a release yet "
+    "(local build from the repository, see `CHANGELOG-twouich.md`)."
+)
+# Lignes possédées du bloc d'installation (forme publiée ou forme locale).
+FR_LINK_RE = re.compile(r"^(Télécharger |Version locale, non publiée)")
+EN_LINK_RE = re.compile(r"^(Download |Local, unpublished build)")
 
 # Sections possessées : la première est le titre FR, la seconde le titre EN.
 FR_SECTION_RE = re.compile(r"^## Nouveautés (v[0-9][\w.]*)")
@@ -77,6 +106,259 @@ EN_SECTION_RE = re.compile(r"^## What's new in (v[0-9][\w.]*)")
 # anglais resté sans traduction — c'est le trou qui a laissé README.en.md
 # glisser jusqu'en v1.0.20 pendant que le français avançait.
 WHATS_NEW_EN: dict[str, list[str]] = {
+    "v1.0.33": [
+        "**TV-to-phone chat parity, source in hand.** Full inventory of the "
+        "decompiled upstream (settings in `res/xml/settings.xml` read by "
+        "`PlayerActivity.e3()`, the `A6/*` engine, shortcuts `a1()` / "
+        "`arrays.xml`) compared with the phone implementation, listed line "
+        "by line in `PARITE-CHAT.md` (linked from `EVOLUTIONS.md` item 10) "
+        "with the TV source and the phone source of every option. The "
+        "upstream chat engine — coloured usernames (`A6/m.f()`), highlighted "
+        "mentions (`A6/m.d()`) and long-press insertion (`PlayerActivity.D2()` "
+        "through `A6/b`), mod/partner/sub/prime/turbo badges (`A6/m.d()`, "
+        "`A6/h`, `pref_show_prime`), BTTV/FFZ/7TV emotes (`A6/c`, `A6/g`, "
+        "`A6/m`), delay (`l2`), word/user/bot filters (`Z0()` -> `LA6/d`, "
+        "`A6/h`, `A6/l`, `A6/d`), timestamps (`J0()`), GIFs/subs/prime/gifts "
+        "(`O1()`), deleted messages (`F1()` -> `A6/b.O()`), recent messages "
+        "(`A6/y`) — is shared and already runs on the phone; upstream slow "
+        "mode (`A6/g.m`, regex `slow=(\\d+);`) has no storage or UI, and no "
+        "autocomplete exists upstream: nothing was invented.",
+        "**The Show/hide chat button works and Show chat on startup is "
+        "honoured.** On phone, `PlayerActivity.V0()` goes through the phone "
+        "toggle (`twouichPhoneChatToggleState()` -> `twouichChatApply()` / "
+        "`twouichChatHidden`, `twouich/chat_hidden` preference); "
+        "`twouichChatCollapse()` hides the chat and lets the video fill the "
+        "screen while keeping the composer and Options button visible so "
+        "the collapse can be undone; `twouichPhoneStackedLayout()` restores "
+        "the stack. `pref_show_chat` (`e2`, read by `e3()`) is read by "
+        "`twouichChatRestore()`: the chat starts hidden when the TV option "
+        "is off, without erasing the remembered choice; the options grid is "
+        "attached before collapsing. TV keeps its original `V0()` and "
+        "`$H.v()`.",
+        "**Phone chat background and opacity match the TV options.** "
+        "`twouichPhoneChatTint()` applies `u2` and `K2`/`L2` like TV: "
+        "`Black` -> `#FF000000`, `Grey` -> `k.d` drawable, `Default` -> "
+        "`L2[0]` colour when opacity (0..100%) differs from 60%, and the "
+        "phone skin `twouich_phone_chat_bg` (rounded #18181b corners) for "
+        "`Default` + default opacity; it is called by the "
+        "`twouichPhoneStackedLayout()` epilogue (rotation, keyboard, resume) "
+        "and by the Fond du chat button. Two buttons added to the options "
+        "grid, phone only (`twouichPhoneAttachChatControl`, 16th and 17th "
+        "children, row 3 columns 2 and 3): Fond du chat (`twouich_chat_bg`, "
+        "`ChatOptionClick` mode 0, `twouichPhoneCycleChatBackground()` -> TV "
+        "`Q0()` + tint) and Opacite du chat (`twouich_chat_opacity`, mode 1, "
+        "`twouichPhoneCycleChatOpacity()` -> TV `R0()` then "
+        "`twouichPhoneChatTint()`); vector icons "
+        "`twouich_ic_chat_bg.xml` and `twouich_ic_chat_opacity.xml`, source "
+        "`ChatOptionClick.smali` (49 lines). The 11 opacity values and "
+        "Default/Grey stay in Chat settings.",
+        "**Emote panel: rotation no longer loses it.** In landscape, "
+        "`twouichPhoneStackedLayout()` laid out the geometry without the "
+        "panel, which stayed anchored at the bottom and covered the composer "
+        "(measured on the Xiaomi: panel `[0,414][2712,1168]` over composer "
+        "`[2041,995][2189,1132]`). `EmotePicker.reapply(Activity)` (new, "
+        "`patch/smali/com/twouich/phone/EmotePicker.smali`, 1,990 lines) finds "
+        "the panel again from the activity, exits when it is hidden "
+        "(visibility != 0) or of unknown height (<= 0), then "
+        "`syncWidth(Activity)` (new: composer width through "
+        "`ALIGN_PARENT_RIGHT`, rule `0xb`, not `0x13`; then "
+        "`adjustLayout`); `openPanel` also goes through `syncWidth`. The "
+        "`twouichPhoneStackedLayout()` epilogue (after the keyboard margin) "
+        "and `twouichChatCollapse()` call `reapply`: the panel stays open and "
+        "sits above the composer in landscape, back in portrait, after a "
+        "collapse or Show/hide chat. Verified on screen on the Xiaomi "
+        "(portrait, simulated landscape `wm size 2712x1220`, back to portrait, "
+        "collapse, Show/hide chat, Show chat on startup). TV is untouched "
+        "(picker and calls on phone only).",
+        "**Chat skin (Default + 60%): upstream painters no longer override "
+        "it, helper polarities fixed.** Seen on screen on the Xiaomi: "
+        "`(0,0,0)` background under the video instead of the "
+        "`twouich_phone_chat_bg` skin (`#18181b`) while `u2=Default`, "
+        "`K2=PERC_60` and the drawable resolves (`0x7f080202`). Causes "
+        "measured with temporary logs then instrumentation: "
+        "`PlayerActivity.H0()` (called by `L0()` at the end of `onCreate`) "
+        "paints `E` with the TV colour `L2[0]` for `Default`; "
+        "`PlayerActivity$H.w()` (`Default` branch) and `PlayerActivity$K.h()` "
+        "(`:cond_0`) do the same later; and `twouichPhoneChatTint()`, made "
+        "public and TV-guarded (`if-ge` on `smallestScreenWidthDp`, `0x258`), "
+        "had two inverted tests — `if-nez v0, :tw_phone_tint_done` returned "
+        "as soon as `E` existed (trace 'tint E null' on every call) and "
+        "`if-nez v1, :tw_phone_tint_default` jumped as soon as `u2` existed "
+        "(`Black`/`Grey` branches unreachable). Fixed: `if-eqz` on null `E` "
+        "and on null `u2`; `# [Twouich] peau telephone du fond du chat — "
+        "debut/fin` hooks at the end of `PlayerActivity$H.w()` (`Default` "
+        "branch) and of `PlayerActivity$K.h()` after `setBackgroundColor`, "
+        "calling `twouichPhoneChatTint()` (idempotent, `fail()` if the "
+        "upstream pattern is missing); both internal calls become "
+        "`invoke-virtual`. Then, after the audit report (same day): "
+        "`twouichPhoneCycleChatOpacity()` calls `twouichPhoneChatTint()` "
+        "again after `R0()` (the opacity cycle used to destroy the skin: back "
+        "to 60% in `Default` left the TV veil `L2[0]`), and `write_player` "
+        "also hooks `PlayerActivity.R0()` (Opacite du chat button, `a1()` "
+        "pswitch_0; a single `return-void`) and `PlayerActivity.H0()` (startup "
+        "theme, called by `L0()` at the end of `onCreate`; two `return-void`, "
+        "`Default` branch -> `L2[0]` and other branch -> `k.d`) through "
+        "`_hook_chat_tint_after_paints()`, with the same "
+        "`# [Twouich] peau telephone du fond du chat` markers and inside the "
+        "single writer of the player (`fail()` if the upstream pattern is "
+        "missing, hooks stripped then re-inserted on every write; the same "
+        "day's audit found the strip took only one block while `H0()` carries "
+        "two — 2, then 3, then 4 calls on a reused tree — fixed with a loop "
+        "removing all blocks and a two-pass behavioural test). The skin is "
+        "thus restored after any opacity change (back to 60% in Default -> "
+        "skin `#18181b`, not the TV veil) and at the initial theme. The TV "
+        "guard is now checked in the compiled tree (`controles.py`: "
+        "`invoke-direct ...->twouichTvInterface()Z`, `move-result v2`, "
+        "`if-nez v2, :tw_phone_tint_done` as the first instruction of "
+        "`twouichPhoneChatTint`, single "
+        "`smallestScreenWidthDp` in `twouichTvInterface`, polarities, "
+        "`R0()`/`H0()` hooks, calls of both buttons; 3 checks). Checked "
+        "statically: build **303 checks OK**, `test_smali_branches.py` 97/97 "
+        "then 98/98 "
+        "(new check on the Opacity button call and the `R0()`/`H0()` hooks). "
+        "**Confirmed on screen on the Xiaomi (QOGQ694DEE5PLBGI) on 27/12 "
+        "around 10:27**, build `8ad072eb…` installed (`adb install -r` "
+        "Success), `zacknani` live stream (`theburntpeanut` offline, toast "
+        "'Selected stream is not online anymore!'): cold start (`am "
+        "force-stop` then `s0undtv://stream` deep link) -> chat area "
+        "`(24,24,27)` on 3,849 of the 4,880 samples of (0,960,1220,2560) and "
+        "100% of (0,1000,1220,2000); Fond du chat button -> Grey "
+        "`(79,78,79)`..., Black `(0,0,0)` 100%, Default -> skin `(24,24,27)` "
+        "100%; Opacite du chat button -> 10 taps at `(0,0,0)` 100% (TV veil), "
+        "11th tap (back to 60% in Default) -> skin `(24,24,27)` 100%; "
+        "simulated rotation `wm size 2712x1220` -> right half (chat) mostly "
+        "`(24,24,27)`, back with `wm size reset` -> skin `(24,24,27)` 100%; "
+        "0 `FATAL EXCEPTION`, embedded self-test 31/31 at launch. The build "
+        "is also installed on BlueStacks (`adb install -r` Success, 0 `FATAL "
+        "EXCEPTION` at launch). Details: `DEVICE-JOURNAL.md` section 8.31. "
+        "**Second cleanup pass (same day, build `20321428…`)**: "
+        "`twouichPhoneChatTint()` now starts with the `twouichTvInterface()` "
+        "guard — no `getResources()`/`getConfiguration()` read before it, on "
+        "TV or on phone (the template carries the one-line directive "
+        "`# twouich-garde-tv:tw_phone_tint_done`, replaced by the "
+        "`twouichTvInterface()` call + `if-nez v2` by `use_tv_interface_guard()` "
+        "in `write_player`; a directive without a label fails, and the build "
+        "invariant counts the remaining dp thresholds); the strip/re-insert pattern of the markers now lives "
+        "in one place only, `strip_tint_hooks()` (loop over all blocks, "
+        "`fail()` if a call remains outside a marker) and `tint_hook()`, "
+        "shared by `R0()`/`H0()` and `$H.w()`/`$K.h()`; `controles.py` checks "
+        "the guard is the first compiled instruction of the method, "
+        "`test_smali_branches.py` is now 98/98 (new check on the directive, the "
+        "rewrite — including the refusal of a directive without a label — and "
+        "the helpers, two passes R0 1/1, H0 2/2). Single audit: the sentinel "
+        "with dead lines was replaced by the one-line directive, `fail()` on a "
+        "malformed directive, invariant message giving the dp threshold count; "
+        "rebuild on a fresh tree -> identical compiled smali, unchanged SHA. **Checked again "
+        "on screen on the Xiaomi on 27/12 around 10:39** with this build "
+        "(`adb install -r` Success, self-test 31/31): cold start "
+        "(`s0undtv://stream` deep link, `zacknani` live) -> chat area "
+        "`(24,24,27)` on 4,270 of the 4,880 samples of (0,960,1220,2560) and "
+        "100% of (0,1000,1220,2000); Fond du chat -> Grey `(79,78,79)`..., "
+        "Black `(0,0,0)` 100%, Default -> skin `(24,24,27)` 100%; Opacite du "
+        "chat -> taps 1 to 10 at `(0,0,0)` 100% (TV veil), 11th tap (back to 60% "
+        "in Default) -> skin `(24,24,27)` 100%; 0 `FATAL EXCEPTION`.",
+        "**Non-applicable gaps documented, not stubbed.** Default chat "
+        "height/width/position (`pref_chat_size2`, `pref_chat_width`, "
+        "`pref_chat_position`) and the Modify Chat button (TV overlay D-pad "
+        "editor, no effect on the stacked layout), input box vertical "
+        "position and open keyboard (`pref_chat_input_box_position`, "
+        "`pref_chat_open_keyboard`: fixed bottom composer, keyboard on field "
+        "tap), TV side-by-side, swap chat and multiview (TV multi-stream "
+        "features): reasons and sources in `PARITE-CHAT.md` and "
+        "`EVOLUTIONS.md` item 10. Channel points balance, bonus and streak "
+        "remain blocked by the Twitch token refused with HTTP 401 "
+        "(`EVOLUTIONS.md` item 9); no fake behaviour.",
+        "**TV mode intact and guards kept.** Additions live in "
+        "`patch/patchlib/constants.py` (1,601 lines, `CHAT_METHODS`, "
+        "`PHONE_CHAT_GATE`, `PHONE_CHAT_FADE_GUARD`) and "
+        "`patch/patchlib/telephone.py` (2,557 lines, `twouichPhoneChatTint`, "
+        "`tint_hook`, `strip_tint_hooks`, "
+        "`_hook_chat_tint_after_paints`, `twouichPhoneAttachChatControl`, "
+        "upstream theme hooks and opacity-cycle hooks), with the existing "
+        "`twouichTvInterface()` / dp threshold guards and buttons created at "
+        "runtime on phone only; TV layouts and resources unchanged. "
+        "`controles.py` (863 lines) carries the parity checks, including the "
+        "`PlayerActivity$H.w`, `PlayerActivity$K.h`, `R0()` and `H0()` hooks, "
+        "and the compiled-tree checks for the TV guard and the "
+        "`twouichPhoneChatTint` polarities. Since 27/12/2026 `verify()` (38 "
+        "lines) chains 21 named `check_*` controls, served by the helpers "
+        "`_read`, `_method_body`, `_stacked_layout` and `_needle_targets`; "
+        "`_check_registre()` refuses a `check_*` not called by `verify()` at "
+        "build time (evolution 5; same 303 build checks, same APK SHA).",
+        "**Phone chat tests**: `test_smali_branches.py` 98/98; "
+        "`test_apk.py` 89 OK (`ALLOW_UPDATE_JSON_LAG=1`); build **303 checks "
+        "OK**; `test_phone_shell.py` 79 OK; `test_sync_readme.py` 29 OK; "
+        "`run_tests.py --check` (25 entries); CI 19/19; `check-secrets.py` "
+        "0 secret; 0 `FATAL EXCEPTION` at launch on the BlueStacks emulator "
+        "(build `20321428…` installed, `adb install -r` Success). "
+        "`ChatOptionClick.smali` 49 lines. Walkthrough measured on the phone "
+        "(Xiaomi, Android 16, 1220x2712, 27/12 screen passes: 10:27 on "
+        "`8ad072eb…` with panel rotation; 10:39 on `20321428…`: cold start, "
+        "Grey/Black/Default cycle, opacity cycle back to 60% in Default; "
+        "embedded self-test 31/31 at launch): "
+        "`DEVICE-JOURNAL.md` section 8.31.",
+    ],
+    "v1.0.32": [
+        "**The phone shell now follows Twitch mobile.** The phone home screen "
+        "uses Twitch's visual language: opaque #0E0E10 background, flat 56 dp "
+        "bottom tab bar (#2F2F35 hairline, no rounded corners or elevation), "
+        "active tab in light purple #BF94FF, inactive tabs in grey #ADADB8, "
+        "labels \"Accueil / Parcourir / Réglages\". The Leanback title goes "
+        "from 371 px to 247 px high: only `lb_browse_padding_top` (27 -> 8 dp, "
+        "i.e. -124 px = 2 x 19 dp at 520 dpi) accounts for that drop, because "
+        "the `Widget.Leanback.TitleView` style uses it for both top and bottom "
+        "padding; `lb_browse_title_text_size` goes from 30 to 20 sp and the "
+        "search orb starts 16 dp from the left edge (x = 52 px instead of "
+        "114). `lb_browse_padding_bottom` (48 -> 12 dp) and the side margins "
+        "`lb_browse_padding_start/end` (35/56 -> 16/16 dp) do not change the "
+        "title height: `lb_browse_padding_bottom` widens the bottom margin "
+        "of the rows container (`Widget.Leanback.Rows`) and "
+        "`lb_browse_padding_start/end` tighten the side margins of the home "
+        "screen and Search rows and grids (`HorizontalGridView`, "
+        "`GridItems`, `Headers`).",
+        "**Content no longer sits under the system bars.** Android 15+ enforces "
+        "edge-to-edge drawing: `fitsSystemWindows` on the root gives the usable "
+        "area back to the content. Measured on the Xiaomi (Android 16, "
+        "1220x2712): home [0,130][1220,2458], tab bar [0,2478][1220,2660], "
+        "above the status bar (130 px) and the gesture bar (52 px).",
+        "**The Search page is usable in portrait.** `SearchActivity` reused "
+        "the TV layouts: on a 375 dp-wide phone, the search field (600 dp, "
+        "preceded by 56 + 52 + 70 dp) ran off screen from x = 197 dp, the bar "
+        "sat under the status bar and the text was cut (\"Énoncez votre "
+        "recherch\", 26/12 capture). On phone, the `lb_search_fragment.xml` "
+        "root carries `fitsSystemWindows` (content under the status bar, "
+        "results above the navigation bar), the `lb_search_bar.xml` orb sits "
+        "16 dp from the edge, the field is full width (12 dp after the orb, "
+        "16 dp on the right, text at 16 dp) and the first result row sits "
+        "below the bar (its header starts 136 dp from the top of the "
+        "screen: `lb_search_browse_rows_align_top` at 120 dp from the top "
+        "of the frame, itself 40 dp down, anchors the header bottom; the "
+        "bar ends at 127 dp; measured on the Xiaomi, 68 dp "
+        "put it behind the bar and under the orb) instead of 147 dp. "
+        "TV keeps both original layouts in "
+        "`layout-television`, `layout-sw600dp` and `layout-sw540dp`, and "
+        "147 dp in `values-sw600dp` and `values-sw540dp`; "
+        "`test_phone_shell.py` goes to 79 OK.",
+        "**The phone skin moves out of `telephone.py`.** New module "
+        "`patch/patchlib/mobile_ui.py` (1,090 lines: shell, cards, Search page, "
+        "channel screen, player panels, navigation); `telephone.py` keeps the player (stacking, "
+        "chat, PiP, keyboard, back) and goes from 2,651 to 1,896 lines. "
+        "`constants.py` loses the UI block (1,532 lines); `values-sw600dp` and "
+        "`values-sw540dp` restore the original TV margins; "
+        "`twouich_phone_nav_bg.xml` (rounded corners, no longer referenced) is "
+        "removed, including from an already patched tree.",
+        "**README: a local build is described as such.** `patch/sync-readme.py` "
+        "reads `update.json`: while the CHANGELOG version is not listed there, "
+        "the install block says \"Local, unpublished build\" (EN) / "
+        "\"Version locale, non publiée\" (FR) with no release URL; the link "
+        "to the tag asset only appears for a genuinely published version. "
+        "`test_sync_readme.py` (29 OK) covers both forms, the switches, the "
+        "rejection of a release URL for an unpublished version (FR and EN), "
+        "and duplicate install lines.",
+        "**Tests**: `test_phone_shell.py` (new, fake tree: layout, palette, "
+        "margins, Search page, TV restore, idempotence), `test_sync_readme.py` (new), "
+        "`test_smali_branches.py` 89/89, `test_apk.py` -> deliverable compliant.",
+    ],
     "v1.0.31": [
         "**A wrong key can no longer publish.** `patch/build.sh` signs in "
         "`work/build`, checks zipalign, the v1+v2+v3 schemes and "
@@ -288,19 +570,53 @@ def is_note_projet(bullet: str) -> bool:
     return bool(re.match(r"^version[\s:]", normalize(bullet)))
 
 
-def link_block(version: str, sentence: str) -> tuple[str, str]:
-    """Le bloc de liens d'installation pour la version donnée (URL du tag)."""
+def published_versions() -> set[str]:
+    """Versions réellement publiées d'après update.json (racine du dépôt).
+
+    update.json décrit la release en ligne : c'est lui qui dit si la version
+    la plus récente du CHANGELOG est téléchargeable. Absent, illisible ou
+    sans VersionName → aucune version publiée : le README décrit alors la
+    version comme locale, jamais comme un lien de release.
+    """
+    try:
+        data = json.loads(UPDATE_JSON_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    if isinstance(data, dict):
+        data = [data]
+    if not isinstance(data, list):
+        return set()
+    return {
+        str(entry["VersionName"])
+        for entry in data
+        if isinstance(entry, dict) and entry.get("VersionName")
+    }
+
+
+def is_published(version: str) -> bool:
+    """La version est-elle dans update.json (donc publiée) ?"""
+    return version in published_versions()
+
+
+def link_block(version: str, sentence: str, local_sentence: str) -> tuple[str, str]:
+    """Bloc d'installation : lien de release si publiée, sinon build local.
+
+    La commande « adb install -r » est la même dans les deux cas (l'APK est
+    dans dist/ en local, téléchargé depuis la release une fois publié).
+    """
     apk = f"Twouich_{version}.apk"
-    url = f"https://github.com/{REPO}/releases/download/{version}/{apk}"
-    return (sentence.format(apk=apk, url=url), f"adb install -r {apk}")
+    if is_published(version):
+        url = f"https://github.com/{REPO}/releases/download/{version}/{apk}"
+        return (sentence.format(apk=apk, url=url), f"adb install -r {apk}")
+    return (local_sentence.format(apk=apk), f"adb install -r {apk}")
 
 
 def fr_link_lines(version: str) -> tuple[str, str]:
-    return link_block(version, FR_LINK_SENTENCE)
+    return link_block(version, FR_LINK_SENTENCE, FR_LOCAL_SENTENCE)
 
 
 def en_link_lines(version: str) -> tuple[str, str]:
-    return link_block(version, EN_LINK_SENTENCE)
+    return link_block(version, EN_LINK_SENTENCE, EN_LOCAL_SENTENCE)
 
 
 def en_date(date_fr: str) -> str:
@@ -360,32 +676,40 @@ def readme_versions(text: str) -> list[str]:
 
 
 def fix_link_block(
-    lines: list[str], version: str, link_prefix: str, sentence: str,
-    filename: str,
+    lines: list[str], version: str, owned_re: re.Pattern,
+    link_lines, filename: str,
 ) -> list[str]:
-    """Pointe le bloc de liens d'un README vers la version donnée.
+    """Pointe le bloc d'installation d'un README vers la version donnée.
 
-    Le bloc possédé tolère deux formes : le bloc complet (lien + clôture
-    adb), ou une ligne « Télécharger/Download … » remaniée à la main sans
-    lien — la clôture adb est alors recréée. Sans aucune ligne de lien,
-    le bloc est perdu : échec bruyant.
+    La ligne possédée est celle du bloc publié (« Télécharger … depuis la
+    release publiée » / « Download … from the published release ») ou, tant
+    que la version n'est pas dans update.json, celle du build local
+    (« Version locale, non publiée … » / « Local, unpublished build … »).
+    La PREMIÈRE ligne possédée est remplacée par la forme attendue (c'est
+    celle que lit `--check`) ; une ligne possédée en double est retirée
+    pour que `--check` redevienne vert en une passe. La clôture adb est
+    recréée si elle manque. Sans aucune ligne possédée, le bloc est perdu :
+    échec bruyant.
     """
-    expected_link, expected_adb = link_block(version, sentence)
-    link_re = re.compile(f"^{link_prefix}")
+    expected_link, expected_adb = link_lines(version)
     adb_re = re.compile(r"^adb install -r Twouich_")
-    link_idx = adb_idx = None
-    for i, line in enumerate(lines):
-        if link_re.match(line):
-            link_idx = i
-        elif adb_re.match(line):
-            adb_idx = i
-    if link_idx is None:
+    owned = [i for i, line in enumerate(lines) if owned_re.match(line)]
+    adb_idx = next(
+        (i for i, line in enumerate(lines) if adb_re.match(line)), None
+    )
+    if not owned:
         raise SystemExit(
-            f"❌ bloc d'installation introuvable dans {filename} ("
-            f"aucune ligne « {link_prefix} … » sous « ## Installation »).\n"
+            f"❌ bloc d'installation introuvable dans {filename} (aucune ligne "
+            f"« Télécharger … » / « Download … » ni « Version locale … » / "
+            f"« Local, unpublished build … » sous « ## Installation »).\n"
             "   Réinsérer le bloc, puis relancer."
         )
+    link_idx = owned[0]
     lines[link_idx] = expected_link
+    for extra in reversed(owned[1:]):
+        del lines[extra]
+        if adb_idx is not None and extra < adb_idx:
+            adb_idx -= 1
     if adb_idx is None:
         lines[link_idx + 1 : link_idx + 1] = [
             "", "```bash", expected_adb, "```",
@@ -497,15 +821,17 @@ def upsert_newest_section(
 def version_positions(lines: list[str]) -> list[tuple[int, str]]:
     """Occurrences de version dans les positions possédées d'un README.
 
-    Trois positions : la ligne « Télécharger/Download » (version dans
-    l'URL et dans le nom d'APK), la clôture « adb install -r » (nom
+    Trois positions : la ligne d'installation (« Télécharger/Download … »
+    pour une version publiée, « Version locale, non publiée … » /
+    « Local, unpublished build … » sinon ; version dans le nom d'APK, et
+    dans l'URL quand il y en a une), la clôture « adb install -r » (nom
     d'APK) et le titre « Nouveautés / What's new ». Renvoie (index,
     version) — les versions citées dans la prose des « Fonctionnalités »
     ou des sections historiques ne sont PAS des positions possédées.
     """
     out: list[tuple[int, str]] = []
     for i, line in enumerate(lines):
-        if re.match(r"^(Télécharger|Download) ", line):
+        if FR_LINK_RE.match(line) or EN_LINK_RE.match(line):
             m = re.search(r"Twouich_(v[0-9][\w.]*)\.apk", line)
             if m:
                 out.append((i, m.group(1)))
@@ -531,14 +857,18 @@ def check(
     newest = entries[0]["version"]
     problems: list[str] = []
 
-    # Règle 1 : blocs de liens FR et EN.
+    # Règle 1 : blocs d'installation FR et EN (lien de release si la version
+    # est dans update.json, phrase de build local sinon).
     fr_link, fr_adb = fr_link_lines(newest)
-    actual_link = next((l for l in fr_lines if re.match(r"^Télécharger", l)), None)
+    actual_link = next((l for l in fr_lines if FR_LINK_RE.match(l)), None)
     if actual_link is None:
-        problems.append("README.md : bloc d'installation introuvable (ligne « Télécharger … »)")
+        problems.append(
+            "README.md : bloc d'installation introuvable (ligne « Télécharger … » "
+            "ou « Version locale, non publiée … »)"
+        )
     elif actual_link != fr_link:
         problems.append(
-            f"README.md : lien d'installation « {actual_link[:70]}… » au lieu de "
+            f"README.md : bloc d'installation « {actual_link[:70]}… » au lieu de "
             f"« {fr_link[:70]}… »"
         )
     actual_adb = next(
@@ -550,14 +880,28 @@ def check(
         problems.append(f"README.md : « {actual_adb} » au lieu de « {fr_adb} »")
 
     en_link, en_adb = en_link_lines(newest)
-    actual_link_en = next((l for l in en_lines if re.match(r"^Download ", l)), None)
+    actual_link_en = next((l for l in en_lines if EN_LINK_RE.match(l)), None)
     if actual_link_en is None:
-        problems.append("README.en.md : bloc d'installation introuvable (ligne « Download … »)")
+        problems.append(
+            "README.en.md : bloc d'installation introuvable (ligne « Download … » "
+            "ou « Local, unpublished build … »)"
+        )
     elif actual_link_en != en_link:
         problems.append(
-            f"README.en.md : lien d'installation « {actual_link_en[:70]}… » au lieu de "
+            f"README.en.md : bloc d'installation « {actual_link_en[:70]}… » au lieu de "
             f"« {en_link[:70]}… »"
         )
+    # Règle 1 bis : hors publication, aucune URL de release pour la version
+    # la plus récente ne doit subsister dans l'un des deux README.
+    if not is_published(newest):
+        for name, lines_ in (("README.md", fr_lines), ("README.en.md", en_lines)):
+            leaked = [l.strip() for l in lines_
+                      if f"releases/download/{newest}/" in l]
+            if leaked:
+                problems.append(
+                    f"{name} : URL de release pour {newest} alors que update.json "
+                    f"ne la publie pas ({sorted(published_versions()) or 'aucune version publiée'})"
+                )
     actual_adb_en = next(
         (l for l in en_lines if re.match(r"^adb install -r Twouich_", l)), None
     )
@@ -631,7 +975,8 @@ def check(
         print("   → lancer : python patch/sync-readme.py")
         return 1
 
-    print(f"✔ README (FR et EN) alignés sur le CHANGELOG ({newest})")
+    etat = "publiée" if is_published(newest) else "locale, non publiée"
+    print(f"✔ README (FR et EN) alignés sur le CHANGELOG ({newest}, {etat})")
     return 0
 
 
@@ -676,10 +1021,10 @@ def main() -> int:
     expected_en = newest_section_en(entries[0])
 
     fr_lines = fix_link_block(
-        fr_lines, newest, "Télécharger", FR_LINK_SENTENCE, "README.md"
+        fr_lines, newest, FR_LINK_RE, fr_link_lines, "README.md"
     )
     en_lines = fix_link_block(
-        en_lines, newest, "Download", EN_LINK_SENTENCE, "README.en.md"
+        en_lines, newest, EN_LINK_RE, en_link_lines, "README.en.md"
     )
     fr_lines, inserted = insert_missing_sections(fr_lines, entries)
     fr_lines, fr_changed = upsert_newest_section(
@@ -696,13 +1041,15 @@ def main() -> int:
     if en_result != en_readme:
         write_text(README_EN_PATH, en_result, en_eol)
 
+    etat = ("release publiée" if is_published(newest)
+            else "build local, non publié")
     if inserted:
         print(
             f"✔ sections insérées : {', '.join(inserted)} ; "
-            f"liens pointés vers {newest}"
+            f"liens pointés vers {newest} ({etat})"
         )
     else:
-        print(f"✔ liens pointés vers {newest} (aucune section manquante)")
+        print(f"✔ liens pointés vers {newest} ({etat}, aucune section manquante)")
     if fr_changed and en_changed:
         print("✔ sections « Nouveautés » régénérées (FR et EN)")
     elif fr_changed:

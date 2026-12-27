@@ -1,7 +1,7 @@
 # AGENTS.md — Twouich
 
 Instructions pour tout agent (IA ou humain) qui travaille dans ce dépôt.
-État courant : `memory.md`. Historique daté : `JOURNAL.md`. Audit : `AUDIT.md`. Procédures terrain : `TEST-DEVICE.md`. Campagnes appareil datées : `DEVICE-JOURNAL.md`.
+État courant : `memory.md`. Historique daté : `JOURNAL.md`. Audit : `AUDIT.md`. Procédures terrain : `TEST-DEVICE.md`. Campagnes appareil datées : `DEVICE-JOURNAL.md`. Évolutions proposées : `EVOLUTIONS.md`.
 
 ## Canary
 - Commence chaque réponse par « Stephane, ». Sans exception, y compris pour les réponses courtes et les résumés d'outils.
@@ -48,7 +48,7 @@ bash patch/build.sh   # APK upstream → apktool d → patch.py → apktool b �
 ```
 - Outils requis dans `tools/` : `apktool-3.0.3.jar`, `uber-apk-signer.jar`.
 - **Certificat** : `build.sh` signe dans `work/build`, vérifie zipalign, v1+v2+v3 et `CERT_SHA256`, puis seulement ensuite remplace `dist/`. Une clé différente arrête le build (code 1) sans nouveau livrable ; l'ancien reste intact.
-- Le détail des étapes vit dans `patch/patchlib/` : `greffon.py`, `identite.py`, `telephone.py`, `controles.py` (constantes et utilitaires partagés dans `constants.py` et `common.py`). `patch.py` ne garde que le CLI et l'ordre des étapes : un ajout va dans l'étape concernée, pas dans `patch.py`.
+- Le détail des étapes vit dans `patch/patchlib/` : `greffon.py`, `identite.py`, `telephone.py` (lecteur téléphone : empilement, chat, PiP, clavier, retour), `mobile_ui.py` (peau téléphone : coquille, cartes, écran de chaîne, panneaux du lecteur, navigation), `controles.py` (constantes et utilitaires partagés dans `constants.py` et `common.py`). `patch.py` ne garde que le CLI et l'ordre des étapes : un ajout va dans l'étape concernée, pas dans `patch.py`.
 - `patch.py` (via `patchlib/greffon.py`) pose deux points d'accroche (`z3/u$b.a()` et `MainApp.onCreate()`). Si l'un disparaît dans une beta, le script s'arrête : c'est voulu.
 - Les étapes de `patch/patchlib/` **échouent bruyamment** si un motif upstream a changé. Ne jamais assouplir le motif pour faire taire l'erreur : c'est le signal qu'une nouvelle beta demande d'adapter le patch.
 - **Identité visuelle** : ne jamais retoucher un visuel dans `work/decoded/res/`. Modifie `patch/branding/make_brand.py`, réémets les assets (`python patch/branding/make_brand.py emit`), et laisse `patchlib/identite.py` les recopier. Les six captures du tutoriel ne se recadrent ni ne s'éditent (`patch/branding/tutorial/`).
@@ -104,6 +104,7 @@ Procédure adb, navigation et observation longue : voir `TEST-DEVICE.md`.
 | `memory.md` | état courant : build, architecture, tests, politiques, risques |
 | `JOURNAL.md` | historique daté : releases, mesures, nettoyages, preuves |
 | `README.md` | commandes, proxy, nouvelle beta |
+| `EVOLUTIONS.md` | évolution globale proposée : bénéfice, risque TV, ampleur (rien d'implémenté) |
 
 Les documents sont en français.
 
@@ -124,6 +125,7 @@ Les documents sont en français.
 5. Annoncer le SHA-256 de l'APK. La reproductibilité se prouve par `bash patch/check-reproducible.sh` : il copie la référence avant le build, reconstruit, compare octet pour octet, puis relit zipalign et les schémas de signature v1/v2/v3.
 6. Vérifier avec `bash patch/check-release.sh`. Il contrôle `update.json`, le tag, les assets et les octets servis. Il doit échouer (code 1) sur une version inexistante.
 7. Rappeler à l'utilisateur de sauvegarder `keys/twouich.keystore` hors du dossier.
+8. **Quand `update.json` est poussé** (la nouvelle version y figure) : relancer `python patch/sync-readme.py` — le bloc d'installation des deux README passe de « Version locale, non publiée » au lien de la release — puis commiter les README et vérifier `python patch/sync-readme.py --check` (vert). Sans cela, la CI échoue sur ce contrôle.
 
 ### Valider le parcours de mise à jour
 L'updater ne tourne jamais tant qu'il n'y a rien de plus récent. Une seule release ne prouve donc pas le chemin de mise à jour. Pour le prouver :

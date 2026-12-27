@@ -5,6 +5,19 @@
     android:orientation="horizontal"
     android:gravity="center_vertical"
     android:background="#18181b">
+    <ImageButton
+        android:id="@+id/twouich_chat_rewards"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_margin="2dp"
+        android:layout_marginStart="6dp"
+        android:padding="12dp"
+        android:background="?android:attr/selectableItemBackground"
+        android:src="@drawable/twouich_ic_points"
+        android:contentDescription="Récompenses"
+        android:focusable="true"
+        android:clickable="true"
+        android:onClick="twouichPhoneToggleRewards" />
     <EditText
         android:id="@id/ET_SendMessage"
         android:layout_width="0dp"
@@ -27,6 +40,19 @@
         android:singleLine="true"
         android:ems="10"
         android:textCursorDrawable="@null" />
+    <ImageButton
+        android:id="@+id/twouich_chat_emote"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_margin="2dp"
+        android:padding="12dp"
+        android:background="?android:attr/selectableItemBackground"
+        android:src="@drawable/twouich_ic_emote"
+        android:tint="@color/twouich_phone_accent"
+        android:contentDescription="Émoticônes"
+        android:focusable="true"
+        android:clickable="true"
+        android:onClick="twouichPhoneToggleEmotes" />
     <ImageButton
         android:id="@+id/twouich_chat_send"
         android:layout_width="48dp"

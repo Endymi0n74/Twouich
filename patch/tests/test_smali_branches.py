@@ -41,7 +41,7 @@ PATCHER = HERE.parent / "patch.py"
 PATCH_SOURCES = [
     HERE.parent / "patchlib" / name
     for name in ("constants.py", "greffon.py", "identite.py", "telephone.py",
-                 "controles.py", "common.py")
+                 "mobile_ui.py", "controles.py", "common.py")
 ] + [PATCHER]
 PATCHER_TEXT = "\n".join(
     p.read_text(encoding="utf-8") for p in PATCH_SOURCES if p.is_file()
@@ -812,10 +812,13 @@ def main():
     # Accueil / Parcourir / Réglages, dans une barre de 56dp. Le garde retire aussi
     # les anciennes méthodes injectées dans un arbre réutilisé.
     _QUICK_ACTIONS = ("About", "Privacy", "ChangeLog", "Logout")
+    # Le layout vit dans mobile_ui.py (`patch_phone_shell`), les callbacks dans
+    # `patch_smartphone_navigation` : deux modules, même coquille.
+    shell_start = patcher.index('PHONE_SHELL_LAYOUT = """')
+    layout_start = shell_start + len('PHONE_SHELL_LAYOUT = """')
+    layout_end = patcher.index('"""', layout_start)
+    phone_layout = patcher[shell_start:layout_end]
     nav_start = patcher.index("def patch_smartphone_navigation(")
-    layout_start = patcher.index('    layout = """', nav_start)
-    layout_end = patcher.index('"""', layout_start + len('    layout = """'))
-    phone_layout = patcher[layout_start:layout_end]
     methods_start = patcher.index('    methods = """', nav_start)
     methods_end = patcher.index('"""', methods_start + len('    methods = """'))
     phone_methods = patcher[methods_start:methods_end]
@@ -828,30 +831,11 @@ def main():
           and 'android:layout_marginBottom="62dp"' in phone_layout
           and "Activity;->startActivity(Landroid/content/Intent;)V" in phone_methods
           and "Activity;->startActivity(v0)V" not in phone_methods
-          and "remove_phone_quick_action_layout(layout)" not in phone_layout
-          and "remove_phone_quick_action_layout(legacy_layout)" in patcher,
+          # Le layout entier est reposé : aucune découpe de l'ancienne rangée
+          # ne doit subsister, seuls les callbacks obsolètes sont retirés.
+          and "remove_phone_quick_action_layout" not in patcher
+          and "remove_phone_quick_action_methods(source)" in patcher,
           "le shell téléphone ne doit contenir que les trois onglets bas et réserver 56dp.")
-    sample_row = '''<FrameLayout>
-    <LinearLayout android:id="@+id/twouich_phone_nav_bar">
-        <View android:layout_height="1dp" />
-        <LinearLayout android:id="@+id/twouich_phone_act_bar">
-            <TextView android:id="@+id/twouich_phone_act_about" />
-            <TextView android:id="@+id/twouich_phone_act_privacy" />
-            <TextView android:id="@+id/twouich_phone_act_changelog" />
-            <TextView android:id="@+id/twouich_phone_act_logout" />
-        </LinearLayout>
-        <View android:layout_width="match_parent" android:layout_height="1dp"
-            android:background="#2a2a2e" />
-        <LinearLayout android:id="@+id/twouich_phone_nav_home" />
-    </LinearLayout>
-</FrameLayout>'''
-    cleaned_row = patch_module.remove_phone_quick_action_layout(sample_row)
-    check("navigation smartphone : la suppression garde les onglets et est idempotente",
-          all(f"twouich_phone_act_{i}" not in cleaned_row
-              for i in ("bar", "about", "privacy", "changelog", "logout"))
-          and "twouich_phone_nav_home" in cleaned_row
-          and patch_module.remove_phone_quick_action_layout(cleaned_row) == cleaned_row,
-          "la rangée doit disparaitre sans effacer la séparation ni les trois onglets.")
     sample_methods = "\n".join(
         f".method public twouichPhone{name}(Landroid/view/View;)V\n    .locals 0\n    return-void\n.end method\n"
         for name in _QUICK_ACTIONS
@@ -870,9 +854,11 @@ def main():
     # ouvraient autre chose, le titre n'etait pas cliquable, et les entrees
     # « Login (Preferred)/(Web)/with Turbo » restaient dans un menu que le doigt
     # n'atteint pas — le telephone etait impossible a connecter.
-    # LOGIN_METHODS vit dans constants.py ; la borne haute est la constante
-    # suivante du meme module, pas une fonction d'un autre module.
-    login_block = patcher[patcher.index("LOGIN_METHODS = ("):patcher.index("CARD_LAYOUTS = (")]
+    # LOGIN_METHODS vit dans constants.py ; le bloc se lit DANS ce module
+    # (les gabarits de cartes ont migre dans mobile_ui.py, et un slice sur le
+    # texte concatene avalerait telephone.py et ses propres constantes).
+    constants_text = (HERE.parent / "patchlib" / "constants.py").read_text(encoding="utf-8")
+    login_block = constants_text[constants_text.index("LOGIN_METHODS = ("):]
     title_block = patcher[patcher.index("LOGIN_TITLE_MARKER = "):patcher.index("LOGIN_METHODS = (")]
     LOGIN_MARKER_OK = (
         "LOGIN_TITLE_MARKER = \"    sget p1, Lcom/s0und/s0undtv/n;->k:I\\n\"" in patcher
@@ -1292,7 +1278,230 @@ def main():
           "twouich_phone_points" not in row_text
           and "twouich_chat_send" in row_text,
           "la rangée garde le champ de saisie, la flèche d'envoi et les options "
-          "du lecteur — rien d'autre.")
+          "du lecteur — plus la pastille de points.")
+
+    # --- 24. Sélecteur d'émoticônes (téléphone seul) ---------------------------
+    # Le panneau et le bouton n'existent que côté téléphone : la rangée de
+    # saisie téléphone les porte, les layouts TV (référence res-tv/) restent
+    # sans aucune trace de la greffe.
+    picker = (phone_dir / "EmotePicker.smali")
+    picker_text = picker.read_text(encoding="utf-8") if picker.is_file() else ""
+    panel_layout = HERE.parent / "res" / "layout" / "twouich_emote_panel.xml"
+    panel_text = panel_layout.read_text(encoding="utf-8") if panel_layout.is_file() else ""
+    tv_ref = HERE.parent / "res-tv" / "activity_player.xml"
+    tv_ref_text = tv_ref.read_text(encoding="utf-8") if tv_ref.is_file() else ""
+    check("émotes : le sélecteur téléphone vit dans phone/",
+          picker.is_file()
+          and ".implements Landroid/view/View$OnClickListener;" in picker_text
+          and "twouichPhoneEmotes" in picker_text
+          and "twouichPhoneToggleEmotes" in picker_text,
+          "EmotePicker.smali doit porter le bouton, la grille et la lecture des "
+          "cartes d'émoticônes du chat.")
+    check("émotes : la rangée de saisie porte le bouton Émoticônes",
+          "twouich_chat_emote" in row_text
+          and "twouichPhoneToggleEmotes" in row_text
+          and "twouich_chat_send" in row_text,
+          "le bouton d'émoticônes doit voisiner le champ, Envoyer et les options.")
+    check("émotes : panneau « Souvent utilisées » / « Toutes » dans son layout",
+          panel_layout.is_file()
+          and "twouich_emote_grid" in panel_text
+          and "Souvent utilisées" in panel_text
+          and "Toutes" in panel_text
+          and "Clavier" in panel_text,
+          "le layout du panneau doit porter ses onglets, son bouton Clavier et sa grille.")
+    check("émotes : aucune trace dans le layout lecteur TV de référence",
+          "twouich_emote" not in tv_ref_text
+          and "twouichPhoneToggleEmotes" not in tv_ref_text,
+          "la TV ne doit jamais recevoir le panneau ni le bouton d'émoticônes.")
+    # Rotation panneau ouvert (27/12/2026) : twouichPhoneStackedLayout repose la
+    # géométrie sans le panneau, qui restait ancré en bas et recouvrait la saisie
+    # (mesuré sur le Xiaomi : panneau [0,414][2712,1168] sur saisie
+    # [2041,995][2189,1132]). L'épilogue et le repli du chat rappellent donc
+    # reapply : le panneau visible reprend la largeur de la saisie et lui laisse
+    # sa hauteur.
+    reapply_at = picker_text.find(".method public static reapply(Landroid/app/Activity;)V")
+    reapply_body = (picker_text[reapply_at:picker_text.find(".end method", reapply_at)]
+                    if reapply_at >= 0 else "")
+    collapse_at = patcher.find(".method private twouichChatCollapse()V")
+    collapse_body = (patcher[collapse_at:patcher.find(".method private twouichChatApply(Z)V",
+                                                     collapse_at)]
+                     if collapse_at >= 0 else "")
+    check("émotes : reapply repositionne le panneau visible après la disposition",
+          reapply_at >= 0
+          and ".method private static syncWidth(Landroid/app/Activity;)V" in picker_text
+          and "removeRule(I)V" in picker_text
+          and "const/16 v3, 0xb" in picker_text
+          and "const/16 v3, 0x13" not in picker_text
+          and "if-eq v2, v4, :tw_em_sw_setlp" in picker_text
+          and "EmotePicker;->syncWidth(Landroid/app/Activity;)V" in reapply_body
+          and "EmotePicker;->adjustLayout(I)V" in reapply_body
+          and "if-eqz v0, :tw_em_re_out" in reapply_body
+          and "if-nez v1, :tw_em_re_out" in reapply_body
+          and "if-lez v1, :tw_em_re_out" in reapply_body,
+          "reapply doit retrouver le panneau depuis l'activité, sortir s'il est "
+          "masqué (visibilité != 0) ou de hauteur inconnue (<= 0), puis aligner "
+          "sa largeur sur la saisie et appeler adjustLayout.")
+    check("émotes : la disposition réappliquée et le chat replié rappellent reapply",
+          "invoke-static {p0}, Lcom/twouich/phone/EmotePicker;"
+          "->reapply(Landroid/app/Activity;)V" in epilogue
+          and epilogue.index(":twouich_phone_ime_ready")
+          < epilogue.index("EmotePicker;->reapply(Landroid/app/Activity;)V")
+          and "invoke-static {p0}, Lcom/twouich/phone/EmotePicker;"
+          "->reapply(Landroid/app/Activity;)V" in collapse_body
+          and collapse_body.index(":chat_collapse_make_lp")
+          < collapse_body.index("EmotePicker;->reapply(Landroid/app/Activity;)V"),
+          "twouichPhoneStackedLayout repose la géométrie sans le panneau : sans "
+          "l'appel dans son épilogue (après la marge clavier), puis dans le repli "
+          "du chat, le panneau recouvrirait la saisie.")
+
+    # Fond du chat, Default + opacité 60 % (27/12/2026) : les peintres amont
+    # PlayerActivity$H.w() (couleur du chat) et PlayerActivity$K.h() (bascule de
+    # chat) reposent la couleur TV L2[0] après twouichPhoneChatTint ; mesuré sur
+    # le Xiaomi, la zone sous la vidéo restait exactement (0,0,0) au démarrage.
+    # Le helper devient public et gardé TV (< 600 dp : sortie immédiate), et les
+    # deux peintres l'appellent après leur peinture.
+    # Gabarit du helper (telephone.py, avant controles.py dans patcher) : les
+    # polarités se lisent sur lui seul, pas sur le texte fusionné — controles.py
+    # cite les formes interdites dans ses contrôles de l'arbre compilé.
+    tint_tpl_head = patcher.find(".method public twouichPhoneChatTint()V")
+    tint_tpl = (patcher[tint_tpl_head:patcher.find(".end method", tint_tpl_head)]
+                if tint_tpl_head >= 0 else "")
+    check("fond du chat : la peau téléphone survit aux peintres amont (H.w, K.h)",
+          ".method public twouichPhoneChatTint()V" in patcher
+          and ".method private twouichPhoneChatTint()V" not in patcher
+          and "# twouich-garde-tv:tw_phone_tint_done" in tint_tpl
+          and "if-ge v1, v2, :tw_phone_tint_done" not in tint_tpl
+          # Polarisations vérifiées le 27/12 : E absent -> sortie (if-eqz sur
+          # E nul, un if-nez sautait sur E non nul et ne peignait jamais) ;
+          # u2 absent -> chemin par défaut (if-eqz, sinon Black/Grey morts).
+          and "if-eqz v0, :tw_phone_tint_done" in tint_tpl
+          and "if-nez v0, :tw_phone_tint_done" not in tint_tpl
+          and "if-eqz v1, :tw_phone_tint_default" in tint_tpl
+          and "if-nez v1, :tw_phone_tint_default" not in tint_tpl
+          and "PlayerActivity$H.smali" in patcher
+          and "PlayerActivity$K.smali" in patcher
+          and "PlayerActivity$H;->B:Lcom/s0und/s0undtv/activities/PlayerActivity;" in patcher
+          and "PlayerActivity$K;->d:Lcom/s0und/s0undtv/activities/PlayerActivity;" in patcher
+          and "peau telephone du fond du chat" in patcher
+          and patcher.count("PlayerActivity;->twouichPhoneChatTint()V") >= 4,
+          "twouichPhoneChatTint doit être public et gardé TV (sortie si >= 600 dp) ; "
+          "PlayerActivity$H.w() et PlayerActivity$K.h() doivent l'appeler après "
+          "leur setBackgroundColor(L2[0]) sur E.")
+    # Cycle d'opacité et thème de démarrage (27/12/2026) : R0() (bouton
+    # « Opacité du chat », a1() pswitch_0) et H0() (L0() en fin de onCreate)
+    # repeignaient E avec L2[0] — revenir à 60 % en Default laissait le voile TV
+    # noir au lieu de la peau (24,24,27). Le bouton rappelle la teinte après
+    # R0(), et write_player pose un crochet idempotent avant chaque return-void
+    # de R0()/H0() dans le texte réellement écrit (arbre compilé).
+    opacity_head = patcher.find(".method public twouichPhoneCycleChatOpacity()V")
+    opacity_body = (patcher[opacity_head:patcher.find(".end method", opacity_head)]
+                    if opacity_head >= 0 else "")
+    hook_fn = (patcher[patcher.index("TINT_HOOK_BEGIN = "):
+                       patcher.index("def _patch_playback_calls(")]
+               if "TINT_HOOK_BEGIN = " in patcher else "")
+    # Comportement réel du crochet (et non des littéraux de source) : deux
+    # passes sur un lecteur jouet — R0() un return-void, H0() deux — donnent
+    # 1 et 2 appels, et la 2e passe ne change rien (idempotence ; l'audit du
+    # 27/12 a mesuré 2, puis 3, puis 4 appels avant la boucle de retrait).
+    sample = (".method private R0()V\n    .locals 1\n    return-void\n.end method\n"
+              ".method private H0()V\n    .locals 1\n    if-eqz v0, :cond_x\n"
+              "    return-void\n    :cond_x\n    return-void\n.end method\n")
+    hook_ok = False
+    if "TINT_HOOK_BEGIN = " in patcher and "def _hook_chat_tint_after_paints(" in hook_fn:
+        hook_ns = {"fail": lambda msg: (_ for _ in ()).throw(AssertionError(msg))}
+        try:
+            exec(hook_fn, hook_ns)
+            hook = hook_ns["_hook_chat_tint_after_paints"]
+            once, n1 = hook(sample)
+            twice, n2 = hook(once)
+            r0_once = once[once.index(".method private R0()V"):once.index(".method private H0()V")]
+            h0_once = once[once.index(".method private H0()V"):]
+            hook_ok = (n1 == 2 and n2 == 0 and once == twice
+                       and r0_once.count("->twouichPhoneChatTint()V") == 1
+                       and h0_once.count("->twouichPhoneChatTint()V") == 2
+                       and once.count(hook_ns["TINT_HOOK_BEGIN"]) == 3
+                       and once.count("    return-void\n") == 3)
+        except Exception:
+            hook_ok = False
+    check("fond du chat : le cycle d'opacité et le thème de démarrage passent par la teinte",
+          ".method public twouichPhoneCycleChatOpacity()V" in patcher
+          and "->R0()V" in opacity_body
+          and "->twouichPhoneChatTint()V" in opacity_body
+          and opacity_body.index("->R0()V") < opacity_body.index("->twouichPhoneChatTint()V")
+          and hook_ok
+          and "_hook_chat_tint_after_paints(final)" in patcher,
+          "sans l'appel dans twouichPhoneCycleChatOpacity et les crochets R0() "
+          "(un return-void) / H0() (deux return-void) idempotents, le cycle "
+          "d'opacité jusqu'à 60 % en Default et le thème de démarrage reposent "
+          "le voile TV L2[0].")
+    # 2e passe du 27/12/2026 : un seul retrait/repose des marqueurs
+    # (strip_tint_hooks + tint_hook) pour R0()/H0() ET $H.w()/$K.h(), et la
+    # garde TV en PREMIER test de twouichPhoneChatTint : la sentinelle
+    # `# twouich-garde-tv:<label>` est réécrite en twouichTvInterface()
+    # sans lecture de configuration avant elle (ni sur TV ni sur téléphone).
+    pux_head = patcher.find("def patch_smartphone_ux(")
+    pux = (patcher[pux_head:patcher.find("def patch_smartphone_headers(", pux_head)]
+           if pux_head >= 0 else "")
+    tint_prefix = (tint_tpl[:tint_tpl.index("# twouich-garde-tv")]
+                   if "# twouich-garde-tv" in tint_tpl else "")
+    shared_ok = False
+    if "def strip_tint_hooks(" in hook_fn and "def tint_hook(" in hook_fn:
+        try:
+            strip_hooks = hook_ns["strip_tint_hooks"]
+            make_hook = hook_ns["tint_hook"]
+            call = ("    invoke-virtual {p0}, Lcom/s0und/s0undtv/activities/PlayerActivity;"
+                    "->twouichPhoneChatTint()V\n")
+            block = make_hook(call)
+            shared_ok = (strip_hooks(block + block + "corps\n", "T") == "corps\n"
+                         and block.startswith(hook_ns["TINT_HOOK_BEGIN"])
+                         and block.endswith(hook_ns["TINT_HOOK_FINISH"])
+                         and block.count("twouichPhoneChatTint()V") == 1)
+        except Exception:
+            shared_ok = False
+    guard_rewrite_ok = False
+    bad_directive_refused = False
+    if hasattr(patch_module, "use_tv_interface_guard"):
+        try:
+            patch_module.use_tv_interface_guard("    # twouich-garde-tv\n")
+        except BaseException:
+            bad_directive_refused = True
+    if tint_tpl and hasattr(patch_module, "use_tv_interface_guard"):
+        try:
+            rewritten, rewrites = patch_module.use_tv_interface_guard(tint_tpl)
+            code_rows = [line for line in rewritten.splitlines()
+                         if line.strip() and not line.strip().startswith("#")]
+            guard_rewrite_ok = (
+                rewrites == 1
+                and bad_directive_refused
+                and "# twouich-garde-tv" not in rewritten
+                and code_rows[:5] == [
+                    ".method public twouichPhoneChatTint()V",
+                    "    .locals 6",
+                    "    invoke-direct {p0}, Lcom/s0und/s0undtv/activities/PlayerActivity;"
+                    "->twouichTvInterface()Z",
+                    "    move-result v2",
+                    "    if-nez v2, :tw_phone_tint_done",
+                ]
+                and "smallestScreenWidthDp" not in "\n".join(code_rows)
+                and patch_module.use_tv_interface_guard(rewritten)[1] == 0)
+        except Exception:
+            guard_rewrite_ok = False
+    check("fond du chat : la garde TV ouvre twouichPhoneChatTint, crochets sur un seul helper",
+          "# twouich-garde-tv:tw_phone_tint_done" in tint_tpl
+          and "const/16 v2, 0x258" not in tint_tpl
+          and bool(tint_prefix)
+          and "getResources" not in tint_prefix and "getConfiguration" not in tint_prefix
+          and guard_rewrite_ok
+          and patcher.count("def strip_tint_hooks(") == 1
+          and patcher.count("def tint_hook(") == 1
+          and patcher.count("TINT_HOOK_BEGIN in ") == 1
+          and pux.count("strip_tint_hooks(") >= 2 and pux.count("tint_hook(") >= 2
+          and "tint_begin" not in patcher and "tint_finish" not in patcher
+          and shared_ok,
+          "la garde twouichTvInterface() doit être la première instruction de "
+          "twouichPhoneChatTint (aucun getResources/getConfiguration avant elle) ; "
+          "le retrait/repose des marqueurs doit vivre dans strip_tint_hooks()/"
+          "tint_hook() seuls, partagés par R0()/H0() et $H.w()/$K.h().")
 
     # --- rapport ----------------------------------------------------------------
     width = max(len(label) for label, _, _ in checks)

@@ -18,6 +18,9 @@ Ce fichier vérifie donc l'artefact :
   * aucune chaîne d'affichage « S0undTV » ne subsiste dans les ressources ni dans
     le manifeste — c'est ce que voit l'utilisateur, quelle que soit l'encodage ;
   * les pages embarquées sont réécrites ;
+  * la page Recherche compile les réglages mesurés : champ pleine largeur (plus
+    de 600 dp TV), ancre 120 dp côté téléphone, 147 dp côté TV, racine sous les
+    barres système (resources.arsc et AXML lus dans l'APK) ;
   * l'APK est signé (v1+v2+v3) et zipaligné (l'empreinte du livrable est affichée) ;
   * **le livrable est celui que l'app ira chercher** : son versionCode / versionName
     et son nom de fichier sont confrontés à `update.json`, qui est la seule source
@@ -409,6 +412,9 @@ RES_XML_START_ELEMENT = 0x0102
 TYPE_REFERENCE = 0x01
 TYPE_DIMENSION = 0x05
 TYPE_FRACTION = 0x06
+TYPE_INT_DEC = 0x10
+TYPE_INT_BOOLEAN = 0x12
+MATCH_PARENT = 0xFFFFFFFF
 DIM_UNITS = {0: "px", 1: "dp", 2: "sp", 3: "pt", 4: "in", 5: "mm"}
 
 
@@ -485,6 +491,61 @@ def _arsc_id_names(arsc: bytes) -> dict[int, str]:
                 start += sub_size
         pos += size
     return names
+
+
+def arsc_dimen_dp(arsc: bytes, name: str, smallest_width_dp: int) -> float | None:
+    """Valeur en dp de `dimen/<name>` dans la configuration sw<N>dp (0 = défaut).
+
+    Lue dans `resources.arsc` (le tableau compilé) : c'est la valeur que le
+    système résout sur l'appareil, pas le texte de `values/dimens.xml`. La
+    configuration vient de l'en-tête ResTable_type (smallestScreenWidthDp à
+    l'offset 30 de ResTable_config). Seules les tables denses (drapeaux 0) sont
+    lues : un encodage exotique rend None plutôt qu'une valeur devinée.
+    """
+    pos = 12
+    while pos + 8 <= len(arsc):
+        ctype, _header, size = struct.unpack_from("<HHI", arsc, pos)
+        if size <= 0:
+            break
+        if ctype == RES_TABLE_PACKAGE:
+            type_off, _last_type, key_off, _last_key = struct.unpack_from(
+                "<IIII", arsc, pos + 268
+            )
+            type_names, _ = _string_pool(arsc, pos + type_off)
+            key_names, start = _string_pool(arsc, pos + key_off)
+            pkg_end = pos + size
+            while start + 8 <= pkg_end:
+                sub_type, sub_header, sub_size = struct.unpack_from("<HHI", arsc, start)
+                if sub_size <= 0:
+                    break
+                if sub_type == RES_TABLE_TYPE and arsc[start + 9] == 0:
+                    type_id = arsc[start + 8]
+                    label = type_names[type_id - 1] if 0 < type_id <= len(type_names) else "?"
+                    sw = struct.unpack_from("<H", arsc, start + 20 + 30)[0]
+                    if label == "dimen" and sw == smallest_width_dp:
+                        count = struct.unpack_from("<I", arsc, start + 12)[0]
+                        entries_start = struct.unpack_from("<I", arsc, start + 16)[0]
+                        offsets_base = start + sub_header
+                        for i in range(count):
+                            off = struct.unpack_from("<I", arsc, offsets_base + i * 4)[0]
+                            if off == 0xFFFFFFFF:
+                                continue
+                            entry = start + entries_start + off
+                            entry_size, _flags, key = struct.unpack_from("<HHI", arsc, entry)
+                            if key >= len(key_names) or key_names[key] != name:
+                                continue
+                            _vsize, _res0, dtype, data = struct.unpack_from(
+                                "<HBBI", arsc, entry + entry_size
+                            )
+                            if dtype != TYPE_DIMENSION or (data & 0xF) != 1:
+                                return None
+                            mantissa = struct.unpack(
+                                "<i", struct.pack("<I", data & 0xFFFFFF00)
+                            )[0] >> 8
+                            return float(mantissa * (1 << ((data >> 4) & 0x3)))
+                start += sub_size
+        pos += size
+    return None
 
 
 def _attr_value(kind: int, data: int, names: dict[int, str]) -> str:
@@ -876,6 +937,97 @@ def main() -> int:
                     and holds(arsc, "twouich_ic_settings")
                     and holds(arsc, "twouich_phone_nav_inactive"),
                     "icônes ou teinte d'onglet absentes des ressources")
+        # Coquille Twitch mobile (26/12/2026) : la racine rend au contenu la zone
+        # utilisable (barres système Android 15+), la barre d'onglets est plate et
+        # aux couleurs de Twitch mobile, le titre est resserré côté téléphone.
+        # Les layouts TV, eux, ne portent jamais cette coquille.
+        shell_name = "res/layout/activity_main.xml"
+        if shell_name in names:
+            shell_bytes = z.read(shell_name)
+            shell_root = view_attributes(shell_bytes, "FrameLayout")
+            shell_bar = view_attributes(shell_bytes, "LinearLayout")
+            shell_tab = view_attributes(shell_bytes, "TextView")
+            shell_hairline = view_attributes(shell_bytes, "View")
+
+            def shell_ref(attr):
+                if not attr or attr[0] != TYPE_REFERENCE:
+                    return None
+                return shipped_resource_names.get(attr[1])
+
+            fits = shell_root.get("fitsSystemWindows")
+            bar_height = shell_bar.get("layout_height")
+            ok &= check("coquille téléphone : contenu sous les barres système",
+                        shell_ref(shell_root.get("id")) == "id/twouich_phone_root"
+                        and shell_ref(shell_root.get("background")) == "color/twouich_phone_bg"
+                        # aapt2 encode « true » en 0xffffffff (lu non signe ici).
+                        and fits is not None and fits[0] == 0x12
+                        and fits[1] in (1, 0xFFFFFFFF),
+                        f"racine id={shell_ref(shell_root.get('id'))} "
+                        f"fond={shell_ref(shell_root.get('background'))} "
+                        f"fitsSystemWindows={fits}")
+            ok &= check("coquille téléphone : barre basse plate #0E0E10 de 56 dp",
+                        shell_ref(shell_bar.get("id")) == "id/twouich_phone_nav_bar"
+                        and bar_height == (TYPE_DIMENSION, 56 * 256 + 1)
+                        and shell_ref(shell_bar.get("background")) == "color/twouich_phone_bg"
+                        and "elevation" not in shell_bar,
+                        f"barre height={bar_height} fond={shell_ref(shell_bar.get('background'))} "
+                        f"elevation={shell_bar.get('elevation')}")
+            ok &= check("coquille téléphone : séparateur 1 dp #2F2F35",
+                        shell_hairline.get("layout_height") == (TYPE_DIMENSION, 1 * 256 + 1)
+                        and shell_ref(shell_hairline.get("background")) == "color/twouich_phone_divider",
+                        f"séparateur {shell_hairline}")
+            ok &= check("coquille téléphone : onglet actif violet clair #BF94FF",
+                        shell_ref(shell_tab.get("textColor")) == "color/twouich_phone_accent"
+                        and shell_ref(shell_tab.get("drawableTint")) == "color/twouich_phone_accent",
+                        f"onglet Accueil textColor={shell_ref(shell_tab.get('textColor'))} "
+                        f"drawableTint={shell_ref(shell_tab.get('drawableTint'))}")
+            shell_strings = _axml_strings(shell_bytes, _axml_pool_base(shell_bytes))
+            ok &= check("coquille téléphone : onglets Accueil / Parcourir / Réglages",
+                        all(label in shell_strings
+                            for label in ("Accueil", "Parcourir", "Réglages"))
+                        and all(cb in shell_strings for cb in (
+                            "twouichPhoneHome", "twouichPhoneSearch", "twouichPhoneSettings"))
+                        and not any("twouich_phone_act_" in s for s in shell_strings),
+                        "libellés ou callbacks des onglets absents du layout compilé")
+            tv_mains = [n for n in names
+                        if n.endswith("/activity_main.xml") and n != shell_name]
+            ok &= check("coquille téléphone : aucune fuite dans les layouts TV",
+                        bool(tv_mains)
+                        and all(not holds(z.read(n), "twouich_phone_root")
+                                and not holds(z.read(n), "fitsSystemWindows")
+                                for n in tv_mains),
+                        f"variantes TV : {tv_mains}")
+        # Page Recherche téléphone (26/12/2026) : les gabarits TV fixaient le
+        # champ à 600 dp et l'ancre des rangées à 147 dp. Dans le livrable
+        # compilé, le champ est en pleine largeur (match_parent), l'ancre vaut
+        # 120 dp côté téléphone et la TV garde 147 dp (sw540dp, sw600dp).
+        search_bar_name = "res/layout/lb_search_bar.xml"
+        search_items = (view_attributes(z.read(search_bar_name), "RelativeLayout")
+                        if search_bar_name in names else {})
+        search_id = search_items.get("id")
+        search_id_name = (shipped_resource_names.get(search_id[1])
+                          if search_id and search_id[0] == TYPE_REFERENCE else None)
+        ok &= check("page Recherche : champ compilé pleine largeur (plus de 600 dp TV)",
+                    search_id_name == "id/lb_search_bar_items"
+                    and search_items.get("layout_width") == (TYPE_INT_DEC, MATCH_PARENT),
+                    f"id={search_id_name} layout_width={search_items.get('layout_width')} "
+                    "(attendu match_parent sur id/lb_search_bar_items)")
+        anchor_phone = arsc_dimen_dp(arsc, "lb_search_browse_rows_align_top", 0)
+        ok &= check("page Recherche : ancre des rangées téléphone à 120 dp",
+                    anchor_phone == 120.0,
+                    f"lu : {anchor_phone} dp (attendu 120 dp ; None = absente ou table non dense)")
+        anchor_tv = {sw: arsc_dimen_dp(arsc, "lb_search_browse_rows_align_top", sw)
+                     for sw in (540, 600)}
+        ok &= check("page Recherche : ancre TV gardée à 147 dp (sw540dp, sw600dp)",
+                    all(value == 147.0 for value in anchor_tv.values()),
+                    ", ".join(f"sw{sw}dp={value}" for sw, value in anchor_tv.items()))
+        search_fragment_name = "res/layout/lb_search_fragment.xml"
+        search_root = (view_attributes(z.read(search_fragment_name),
+                                       "androidx.leanback.widget.BrowseFrameLayout")
+                       if search_fragment_name in names else {})
+        ok &= check("page Recherche : racine compilée sous les barres système",
+                    search_root.get("fitsSystemWindows") == (TYPE_INT_BOOLEAN, MATCH_PARENT),
+                    f"fitsSystemWindows={search_root.get('fitsSystemWindows')} (attendu true)")
         # Le picture-in-picture : bouton dans le lecteur téléphone, overrides
         # dans le dex, et la référence à l'API 26 qui n'existe pas avant.
         ok &= check("picture-in-picture smartphone compilé",
@@ -959,6 +1111,52 @@ def main() -> int:
                     and holds(z.read(hint_layout), "Options du lecteur")
                     and holds(arsc, "twouich_chat_options"),
                     "le compositeur doit exposer un bouton qui ouvre les contrôles existants")
+        # Sélecteur d'émoticônes du chat téléphone : bouton dans la rangée de
+        # saisie, panneau « Souvent utilisées » / « Toutes » inclus dans le seul
+        # layout lecteur téléphone (la TV garde son compositeur d'origine), et
+        # greffon EmotePicker + lecteurs d'émoticônes dans le dex.
+        emote_panel = "res/layout/twouich_emote_panel.xml"
+        ok &= check("émoticônes : bouton dans le compositeur téléphone",
+                    hint_layout in names
+                    and holds(z.read(hint_layout), "twouichPhoneToggleEmotes")
+                    and holds(z.read(hint_layout), "Émoticônes")
+                    and holds(arsc, "twouich_chat_emote")
+                    and holds(arsc, "twouich_ic_emote"),
+                    "bouton d'émoticônes, rappel ou icône absents du compositeur téléphone")
+        ok &= check("émoticônes : panneau « Souvent utilisées » / « Toutes » compilé",
+                    emote_panel in names
+                    and holds(z.read(emote_panel), "Souvent utilisées")
+                    and holds(z.read(emote_panel), "Toutes")
+                    and holds(z.read(emote_panel), "Clavier")
+                    and all(holds(arsc, rid) for rid in (
+                        "twouich_emote_panel", "twouich_emote_grid",
+                        "twouich_emote_tab_recent", "twouich_emote_tab_all",
+                        "twouich_emote_keyboard")),
+                    "layout ou identifiants du panneau d'émoticônes absents de l'APK")
+        if phone_player in names and tv_player in names and tv_television in names:
+            phone_sig = _layout_signature(z.read(phone_player), shipped_resource_names)
+            phone_has_panel = any(
+                view == "include"
+                and dict(attrs).get("layout") == "layout/twouich_emote_panel"
+                for view, attrs in phone_sig)
+            ok &= check("émoticônes : panneau inclus dans le seul lecteur téléphone",
+                        phone_has_panel
+                        and not any("emote_panel" in s for s in _axml_strings(
+                            z.read(tv_player), _axml_pool_base(z.read(tv_player))))
+                        and not any("emote_panel" in s for s in _axml_strings(
+                            z.read(tv_television), _axml_pool_base(z.read(tv_television)))),
+                        "le panneau doit être inclus dans res/layout/activity_player.xml "
+                        "seulement, jamais dans une variante TV")
+        ok &= check("émoticônes : greffon et lecteurs d'émoticônes dans le dex",
+                    holds(dex_blob, "com/twouich/phone/EmotePicker;")
+                    and holds(dex_blob, "twouichPhoneToggleEmotes")
+                    and holds(dex_blob, "twouichPhoneEmotes")
+                    and holds(dex_blob, "twouich_emote_panel"),
+                    "EmotePicker ou ses méthodes absents du dex livré")
+        ok &= check("émoticônes : repositionnement après disposition dans le dex",
+                    holds(dex_blob, "reapply") and holds(dex_blob, "syncWidth"),
+                    "EmotePicker.reapply/syncWidth absents du dex : le panneau "
+                    "resterait posé sur la saisie après rotation")
         player_buttons = "res/layout/include_player_buttons.xml"
         ok &= check("grille des contrôles amont et ses identifiants compilés",
                     player_buttons in names

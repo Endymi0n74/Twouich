@@ -1,22 +1,57 @@
 """Etape controles : verification de l'arbre decode apres toutes les greffes.
-Bloc extrait de main() sans modification de logique."""
+
+Chaque controle vit dans une fonction `check_*` nommee (evolution n° 5,
+EVOLUTIONS.md) : elle rend le nombre de verifications qu'elle ajoute et echoue
+bruyamment (`fail`) a la premiere regression. `verify()` n'est que
+l'enchainement ordonne de ces controles, puis l'empreinte des greffes : le
+compte affiche et journalise par le build (303) ne bouge pas.
+
+Bloc extrait de main() sans modification de logique.
+"""
 
 from __future__ import annotations
 
+import ast
+import inspect
 import pathlib
 import re
+import textwrap
 
 from patchlib.constants import *
 from patchlib.common import *
+from patchlib.mobile_ui import *
 import patchlib.telephone as telephone
 from patchlib.identite import app_info_targets, check_brand_assets, scan_dead_red
 
-def verify(decoded: pathlib.Path, here: pathlib.Path,
-           brand: dict[str, str], args) -> int:
-    """Rejoue tous les controles de l'arbre et rend le nombre de verifications."""
-    print("[5/5] Contrôles")
-    checks = 0
-    for rel_or_marker, needle in [
+# Fichiers de l'arbre lus par plusieurs controles (lus une fois dans verify()).
+_PLAYER_SMALI = "smali/com/s0und/s0undtv/activities/PlayerActivity.smali"
+_PLAYER_LAYOUT = "res/layout/activity_player.xml"
+
+
+def _read(decoded: pathlib.Path, rel: str) -> str:
+    """Texte UTF-8 d'un fichier de l'arbre decode."""
+    return (decoded / rel).read_text(encoding="utf-8")
+
+
+def _method_body(src: str, signature: str) -> str:
+    """Corps smali d'une methode (de sa declaration a `.end method`), ou ''."""
+    head = src.find(signature)
+    if head < 0:
+        return ""
+    return src[head:src.find(".end method", head)]
+
+
+def _stacked_layout(player_src: str) -> str:
+    """Corps compile de twouichPhoneStackedLayout(), ou echec s'il manque."""
+    layout = _method_body(player_src, ".method private twouichPhoneStackedLayout()V")
+    if not layout:
+        fail("contrôle échoué : layout téléphone absent")
+    return layout
+
+
+def _needle_targets(brand: dict[str, str]) -> list[tuple[str | None, str]]:
+    """Paires (fichier de l'arbre, ou None pour la fabrique ; texte attendu)."""
+    return [
         (None, "AdBlockDataSource"),  # fabrique : chemin variable (voir find_factory)
         ("smali_classes2/com/twouich/adblock/AdBlockDataSource.smali", "PROXY_HOST"),
         ("smali_classes2/com/twouich/adblock/PlaylistSanitizer.smali", "stitched-ad"),
@@ -50,6 +85,73 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
         ("res/layout/include_send_chat_message_window_phone.xml", "twouich_chat_options"),
         ("res/layout/include_send_chat_message_window_phone.xml", "Options du lecteur"),
         ("res/layout/include_send_chat_message_window_phone.xml", "twouichPhoneToggleControls"),
+        ("res/layout/include_send_chat_message_window_phone.xml", "twouich_chat_emote"),
+        ("res/layout/include_send_chat_message_window_phone.xml", "twouichPhoneToggleEmotes"),
+        ("res/layout/include_send_chat_message_window_phone.xml", "Émoticônes"),
+        ("res/layout/activity_player.xml", "@layout/twouich_emote_panel"),
+        ("res/layout/twouich_emote_panel.xml", "twouich_emote_grid"),
+        ("res/layout/twouich_emote_panel.xml", "Souvent utilisées"),
+        ("res/layout/twouich_emote_panel.xml", "twouich_emote_keyboard"),
+        ("res/drawable/twouich_ic_emote.xml", "<vector"),
+        ("smali/com/s0und/s0undtv/activities/PlayerActivity.smali",
+         ".method public twouichPhoneToggleEmotes(Landroid/view/View;)V"),
+        ("smali/com/s0und/s0undtv/activities/PlayerActivity.smali",
+         ".method public twouichPhoneEmotes()Ljava/util/Map;"),
+        ("smali/A6/c.smali", ".method public twouichEmotes()Ljava/util/Map;"),
+        ("smali/A6/g.smali", ".method public twouichEmotes()Ljava/util/Map;"),
+        ("smali_classes2/com/twouich/phone/EmotePicker.smali",
+         ".implements Landroid/view/View$OnClickListener;"),
+        # Émotes natives Twitch dans le sélecteur (26/12/2026) : hook du
+        # formateur A6/m, registre + fusion + persistance.
+        ("smali/A6/m.smali", "EmotePicker;->recordNative"),
+        ("smali_classes2/com/twouich/phone/EmotePicker.smali", "recordNative(LA6/n;"),
+        ("smali_classes2/com/twouich/phone/EmotePicker.smali", "mergeNative(Ljava/util/Map;)V"),
+        ("smali_classes2/com/twouich/phone/EmotePicker.smali", "nativeEmotes:Ljava/util/HashMap;"),
+        # Rotation panneau d'émoticônes ouvert (27/12/2026) : la disposition
+        # réappliquée rappelle EmotePicker.reapply pour ne pas couvrir la saisie.
+        ("smali_classes2/com/twouich/phone/EmotePicker.smali",
+         ".method public static reapply(Landroid/app/Activity;)V"),
+        ("smali/com/s0und/s0undtv/activities/PlayerActivity.smali",
+         "EmotePicker;->reapply(Landroid/app/Activity;)V"),
+        # Pause du chat (bouton ajouté à la grille des options, téléphone seul).
+        ("smali/com/s0und/s0undtv/activities/PlayerActivity.smali",
+         ".method private twouichPhoneAttachChatControl(Landroid/view/View;)V"),
+        ("smali/com/s0und/s0undtv/activities/PlayerActivity.smali",
+         ".method public twouichPhoneToggleChatPause()V"),
+        ("smali_classes2/com/twouich/phone/ChatPauseClick.smali",
+         "twouichPhoneToggleChatPause"),
+        ("res/drawable/twouich_ic_pause_chat.xml", "<vector"),
+        # Parité chat TV → téléphone (27/12/2026) : fond/opacité (Q0/R0),
+        # bouton Montrer/Masquer (V0) et « Show chat on startup » (e2).
+        ("smali/com/s0und/s0undtv/activities/PlayerActivity.smali",
+         ".method public twouichPhoneChatTint()V"),
+        ("smali/com/s0und/s0undtv/activities/PlayerActivity$H.smali",
+         "twouichPhoneChatTint()V"),
+        ("smali/com/s0und/s0undtv/activities/PlayerActivity$K.smali",
+         "twouichPhoneChatTint()V"),
+        ("smali/com/s0und/s0undtv/activities/PlayerActivity.smali",
+         ".method private twouichPhoneChatToggleState()V"),
+        ("smali/com/s0und/s0undtv/activities/PlayerActivity.smali",
+         ".method public twouichPhoneCycleChatBackground()V"),
+        ("smali/com/s0und/s0undtv/activities/PlayerActivity.smali",
+         ".method public twouichPhoneCycleChatOpacity()V"),
+        ("smali/com/s0und/s0undtv/activities/PlayerActivity.smali",
+         "iget-boolean v0, p0, Lcom/s0und/s0undtv/activities/PlayerActivity;->e2:Z"),
+        ("smali_classes2/com/twouich/phone/ChatOptionClick.smali",
+         "twouichPhoneCycleChatOpacity"),
+        ("res/drawable/twouich_ic_chat_bg.xml", "<vector"),
+        ("res/drawable/twouich_ic_chat_opacity.xml", "<vector"),
+        # Panneau Récompenses (points, récompenses publiques, série si session).
+        ("res/layout/include_send_chat_message_window_phone.xml", "twouich_chat_rewards"),
+        ("res/layout/include_send_chat_message_window_phone.xml", "twouichPhoneToggleRewards"),
+        ("res/layout/include_send_chat_message_window_phone.xml", "Récompenses"),
+        ("res/drawable/twouich_ic_points.xml", "<vector"),
+        ("smali/com/s0und/s0undtv/activities/PlayerActivity.smali",
+         ".method public twouichPhoneToggleRewards(Landroid/view/View;)V"),
+        ("smali_classes2/com/twouich/phone/ChannelRewards.smali",
+         "ChannelPointsContext"),
+        ("smali_classes2/com/twouich/phone/ChannelRewards.smali", "BatchGetWatchStreaks"),
+        ("smali_classes2/com/twouich/phone/ChannelRewards.smali", "LP6/c;->c(Landroid/content/Context;)V"),
         ("smali/com/s0und/s0undtv/activities/PlayerActivity.smali",
          ".method private twouichPhoneWindow()V"),
         ("smali/com/s0und/s0undtv/activities/PlayerActivity.smali",
@@ -137,6 +239,36 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
         ("res/drawable/twouich_ic_settings.xml", "<vector"),
         ("res/drawable/twouich_ic_pip.xml", "<vector"),
         ("res/values/colors.xml", "twouich_phone_nav_inactive"),
+        # Coquille Twitch mobile (26/12/2026) : la racine rend au contenu la zone
+        # utilisable (barres système Android 15+), la palette et les marges du
+        # titre sont celles de Twitch mobile, la TV garde les valeurs d'amont.
+        ("res/values/colors.xml", '<color name="twouich_phone_bg">#ff0e0e10</color>'),
+        ("res/values/colors.xml", '<color name="twouich_phone_accent">#ffbf94ff</color>'),
+        ("res/values/colors.xml", '<color name="twouich_phone_nav_inactive">#ffadadb8</color>'),
+        ("res/values/colors.xml", '<color name="twouich_phone_divider">#ff2f2f35</color>'),
+        ("res/layout/activity_main.xml", "twouich_phone_root"),
+        ("res/layout/activity_main.xml", 'android:fitsSystemWindows="true"'),
+        ("res/values/dimens.xml", '<dimen name="lb_browse_padding_top">8.0dp</dimen>'),
+        ("res/values/dimens.xml", '<dimen name="lb_browse_padding_bottom">12.0dp</dimen>'),
+        ("res/values/dimens.xml", '<dimen name="lb_browse_padding_start">16.0dp</dimen>'),
+        ("res/values/dimens.xml", '<dimen name="lb_browse_padding_end">16.0dp</dimen>'),
+        ("res/values/dimens.xml", '<dimen name="lb_browse_title_text_size">20.0sp</dimen>'),
+        ("res/values-sw600dp/dimens.xml", '<dimen name="lb_browse_padding_top">27.0dp</dimen>'),
+        ("res/values-sw600dp/dimens.xml", '<dimen name="lb_browse_title_text_size">30.0sp</dimen>'),
+        ("res/values-sw540dp/dimens.xml", '<dimen name="lb_browse_padding_top">27.0dp</dimen>'),
+        ("res/values-sw540dp/dimens.xml", '<dimen name="lb_browse_title_text_size">30.0sp</dimen>'),
+        # Page Recherche téléphone (26/12/2026) : la barre est en pleine largeur
+        # (le champ TV de 600 dp quitte le layout téléphone), l'ancre des
+        # rangées vaut 120 dp côté téléphone et la TV garde 147 dp.
+        ("res/layout/lb_search_fragment.xml", 'android:fitsSystemWindows="true"'),
+        ("res/layout/lb_search_bar.xml",
+         'android:layout_width="match_parent" android:layout_height="@dimen/lb_search_bar_items_height"'),
+        ("res/values/dimens.xml",
+         '<dimen name="lb_search_browse_rows_align_top">120.0dp</dimen>'),
+        ("res/values-sw600dp/dimens.xml",
+         '<dimen name="lb_search_browse_rows_align_top">147.0dp</dimen>'),
+        ("res/values-sw540dp/dimens.xml",
+         '<dimen name="lb_search_browse_rows_align_top">147.0dp</dimen>'),
         ("res/layout/activity_main.xml", "twouich_ic_home"),
         ("res/layout/activity_player.xml", "twouich_phone_pip"),
         ("AndroidManifest.xml", 'android:supportsPictureInPicture="true"'),
@@ -174,7 +306,13 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
          "if-eqz v11, :twouich_phone_layout_ok"),
         ("smali/com/s0und/s0undtv/activities/PlayerActivity.smali",
          PHONE_PIP_STATE_NEEDLE),
-    ]:
+    ]
+
+
+def check_needles(decoded: pathlib.Path, brand: dict[str, str]) -> int:
+    """Chaque fichier cite existe et porte le texte attendu (marque, smali, layouts)."""
+    checks = 0
+    for rel_or_marker, needle in _needle_targets(brand):
         if rel_or_marker is None:
             path = find_factory(decoded)
         else:
@@ -185,6 +323,11 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
         elif not path.is_file() or needle not in path.read_text(encoding="utf-8"):
             fail(f"contrôle échoué : {needle!r} absent de {path.relative_to(decoded)}")
         checks += 1
+    return checks
+
+
+def check_app_info(decoded: pathlib.Path, args) -> int:
+    checks = 0
     # Métadonnées « Application info » : la page ne lit pas le manifeste, elle
     # lit des littéraux du smali. Le build doit en porter la version ACTUELLE
     # sur ses six surfaces, et plus aucune trace du build amont — mesure du
@@ -204,28 +347,113 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
             if literal in src:
                 fail(f"contrôle échoué : {rel} porte encore le build amont ({literal})")
             checks += 1
+    return checks
+
+
+def check_chat_toggle_removed(phone_layout_text: str) -> int:
+    checks = 0
     # Le bouton du chat est RETIRÉ depuis la v1.0.12 : le chat vit sous la
     # vidéo, donc replier ne changeait plus la taille de l'image. La preuve est
     # donc l'INVERSE — plus de bouton dans le layout téléphone — tandis que la
     # machinerie du repli reste dans le lecteur (contrôlée ci-dessus).
-    phone_layout = decoded / "res/layout/activity_player.xml"
-    phone_layout_text = phone_layout.read_text(encoding="utf-8")
     for needle in ('twouich_phone_chat"',
                    'android:onClick="twouichPhoneChatToggle"'):
         if needle in phone_layout_text:
             fail(f"contrôle échoué : le bouton du chat est encore dans le lecteur "
                  f"({needle})")
         checks += 1
+    return checks
+
+
+def check_setvisibility_registers(player_src: str) -> int:
+    checks = 0
     # Garde-fou : setVisibility(int) recevait un objet LayoutParams — erreur de
     # vérification Dalvik qui faisait planter le lecteur à l'ouverture.
-    player_check = decoded / "smali/com/s0und/s0undtv/activities/PlayerActivity.smali"
-    player_src = player_check.read_text(encoding="utf-8")
     for reg in ("v5", "v6"):
         if f"invoke-virtual {{{reg}, v0}}, Landroid/view/View;->setVisibility(I)V" in player_src:
             fail(f"contrôle échoué : setVisibility({reg}) reçoit un LayoutParams au lieu d'un int")
         if f"invoke-virtual {{{reg}, v9}}, Landroid/view/View;->setVisibility(I)V" not in player_src:
             fail(f"contrôle échoué : setVisibility({reg}) attendu avec un registre entier")
     checks += 2
+    return checks
+
+
+def check_chat_tint(player_src: str) -> int:
+    checks = 0
+    # ── Fond du chat : règle téléphone vérifiée dans l'arbre COMPILÉ ──────────
+    # twouichPhoneChatTint() est écrit avec le seuil dp puis réécrit en
+    # twouichTvInterface() par use_tv_interface_guard() dans write_player :
+    # relire la forme source ne prouve pas que la réécriture a eu lieu. Ici on
+    # relit le smali réellement livré à apktool b : garde TV présente, seuil dp
+    # unique (celui de twouichTvInterface), polarités du helper, crochets
+    # R0()/H0() et boutons Fond/Opacité du chat.
+    tint_body = _method_body(player_src, ".method public twouichPhoneChatTint()V")
+    if not tint_body:
+        fail("contrôle échoué : twouichPhoneChatTint absent du lecteur compilé")
+    compiled_guard = (
+        "    invoke-direct {p0}, Lcom/s0und/s0undtv/activities/PlayerActivity;"
+        "->twouichTvInterface()Z\n"
+        "    move-result v2\n"
+        "    if-nez v2, :tw_phone_tint_done\n")
+    if compiled_guard not in tint_body:
+        fail("contrôle échoué : garde TV de twouichPhoneChatTint absente de l'arbre "
+             "compilé (twouichTvInterface() puis if-nez v2) — la peau téléphone "
+             "s'appliquerait sur un téléviseur 540 dp")
+    # La garde doit être le PREMIER test de la méthode (hors commentaires) :
+    # aucune lecture de configuration morte (getResources/getConfiguration)
+    # avant elle, ni sur TV ni sur téléphone.
+    tint_code = [line for line in tint_body.splitlines()
+                 if line.strip() and not line.strip().startswith("#")]
+    if tint_code[:2] != [".method public twouichPhoneChatTint()V", "    .locals 6"] \
+            or tint_code[2:5] != compiled_guard.rstrip("\n").split("\n"):
+        fail("contrôle échoué : la garde twouichTvInterface() n'est pas la première "
+             "instruction de twouichPhoneChatTint (arbre compilé) — une instruction "
+             "morte (getResources/getConfiguration) subsiste avant elle")
+    if "smallestScreenWidthDp:I" in tint_body:
+        fail("contrôle échoué : seuil dp non réécrit dans twouichPhoneChatTint (arbre compilé)")
+    if player_src.count("smallestScreenWidthDp:I") != 1:
+        fail("contrôle échoué : le seuil de dp dépasse twouichTvInterface dans l'arbre compilé")
+    tv_body = _method_body(player_src, ".method private twouichTvInterface()Z")
+    if "smallestScreenWidthDp:I" not in tv_body:
+        fail("contrôle échoué : twouichTvInterface absent ou sans seuil dp dans l'arbre compilé")
+    checks += 1
+    for expected, forbidden in (
+        ("    if-eqz v0, :tw_phone_tint_done\n", "    if-nez v0, :tw_phone_tint_done\n"),
+        ("    if-eqz v1, :tw_phone_tint_default\n", "    if-nez v1, :tw_phone_tint_default\n"),
+    ):
+        if expected not in tint_body or forbidden in tint_body:
+            fail("contrôle échoué : polarité du helper du fond du chat inversée dans "
+                 "l'arbre compilé (E nul et u2 nul doivent sauter en if-eqz)")
+    checks += 1
+    hook_tail = ("->twouichPhoneChatTint()V\n"
+                 "    # [Twouich] peau telephone du fond du chat — fin\n"
+                 "    return-void\n")
+    for method_sig, expected_calls in ((".method private R0()V", 1),
+                                       (".method private H0()V", 2)):
+        m_body = _method_body(player_src, method_sig)
+        if not m_body:
+            fail(f"contrôle échoué : {method_sig} absent du lecteur compilé")
+        found_calls = m_body.count(hook_tail)
+        if found_calls != expected_calls:
+            fail(f"contrôle échoué : {found_calls} crochet(s) twouichPhoneChatTint "
+                 f"dans {method_sig} au lieu de {expected_calls} (arbre compilé) — "
+                 "le fond du chat y resterait TV ou le crochet serait double")
+    for method_sig in (".method public twouichPhoneCycleChatBackground()V",
+                       ".method public twouichPhoneCycleChatOpacity()V"):
+        b_body = _method_body(player_src, method_sig)
+        if not b_body:
+            fail(f"contrôle échoué : {method_sig} absent du lecteur compilé")
+        if "->twouichPhoneChatTint()V" not in b_body:
+            fail(f"contrôle échoué : {method_sig} ne rappelle pas twouichPhoneChatTint")
+        if (method_sig.endswith("Opacity()V")
+                and not b_body.index("->R0()V") < b_body.index("->twouichPhoneChatTint()V")):
+            fail("contrôle échoué : le bouton Opacité doit appeler R0() puis la teinte téléphone")
+    checks += 1
+    return checks
+
+
+def check_window_focus_callback(player_src: str) -> int:
+    checks = 0
     # Garde-fou : un override d'un callback public de Window.Callback doit rester
     # public. En « protected », le lieur ART rejette la classe entière
     # (IllegalAccessError « implementing interface method is not public ») :
@@ -236,18 +464,27 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
     if ".method public onWindowFocusChanged(Z)V" not in player_src:
         fail("contrôle échoué : onWindowFocusChanged public absent de PlayerActivity")
     checks += 2
+    return checks
+
+
+def check_resume_chat_restore(player_src: str) -> int:
+    checks = 0
     # L'état du chat est relu au DÉMARRAGE du lecteur : le point d'entrée est
     # onResume, pas le rappel de focus (jamais dispatché sur BlueStacks/API 33,
     # mesuré le 21/09). Le contrôle lit le CORPS de onResume, pas le fichier.
-    resume_head = player_src.find(".method protected onResume()V")
-    if resume_head < 0:
+    resume_body = _method_body(player_src, ".method protected onResume()V")
+    if not resume_body:
         fail("contrôle échoué : onResume absent de PlayerActivity — état du chat non relu")
-    resume_body = player_src[resume_head:player_src.find(".end method", resume_head)]
     if CHAT_RESTORE_CALL_LINE not in resume_body:
         fail("contrôle échoué : onResume ne relit pas l'état du chat au démarrage")
     if "twouichPhoneStackedLayout()V" not in resume_body:
         fail("contrôle échoué : onResume ne réapplique pas la visibilité du chat phone")
     checks += 1
+    return checks
+
+
+def check_chat_restore_guard(player_src: str) -> int:
+    checks = 0
     # Polarité du garde de relecture : la faute qui a coûté une session (le
     # corps ne s'exécutait jamais, sans le moindre journal — 21/09).
     # Le contrôle porte sur la FORME du garde dans la méthode, pas sur un nom
@@ -255,10 +492,9 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
     # `BASELINE_URL`) a perdu nos étiquettes — le compilateur les a remplacées
     # par des `:cond_0`, `:cond_1`, et une comparaison littérale échouait sur un
     # corps pourtant correct.
-    restore_head = player_src.find(".method private twouichChatRestore()V")
-    if restore_head < 0:
+    restore_body = _method_body(player_src, ".method private twouichChatRestore()V")
+    if not restore_body:
         fail("contrôle échoué : twouichChatRestore absent du lecteur")
-    restore_body = player_src[restore_head:player_src.find(".end method", restore_head)]
     # Première INSTRUCTION après la lecture du champ, commentaires, blancs et
     # directives `.line` ignorés : c'est la seule chose qui compte, et elle
     # survit à la fois aux commentaires de notre greffe et à un redécodage.
@@ -277,6 +513,11 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
     if not first_insn.startswith("if-nez"):
         fail("contrôle échoué : garde de la relecture du chat à polarité inversée (if-eqz)")
     checks += 1
+    return checks
+
+
+def check_chat_pref_contract(player_src: str) -> int:
+    checks = 0
     # Contrat de la persistance : le fichier et la clé sont écrits par
     # twouichChatApply et relus par twouichChatRestore — deux littéraux
     # divergents donneraient un état qui ne survit à rien, sans la moindre
@@ -286,14 +527,15 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
         if player_src.count(literal) < 2:
             fail(f"contrôle échoué : contrat de la préférence du chat incomplet ({literal})")
     checks += 1
+    return checks
+
+
+def check_phone_layout_geometry(player_src: str, phone_layout_text: str) -> int:
+    checks = 0
     # Garde-fou : la vidéo 16:9 est calculée depuis la largeur ; sans plafond,
     # le chat reçoit une hauteur négative sur un écran plus large que haut
     # (mesuré le 20/09 : chat à 0 px, disposition inutilisable en paysage).
-    source_player_start = player_src.find(".method private twouichPhoneStackedLayout()V")
-    if source_player_start < 0:
-        fail("contrôle échoué : layout téléphone absent")
-    source_player_end = player_src.find(".end method", source_player_start)
-    layout_declaration = player_src[source_player_start:source_player_end]
+    layout_declaration = _stacked_layout(player_src)
     for marker in (":twouich_phone_video_fits", ":twouich_phone_room",
                    PHONE_GEO_TAIL):
         if marker not in layout_declaration:
@@ -308,6 +550,12 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
     if 'app:resize_mode="zoom"' in phone_layout_text:
         fail("contrôle échoué : le zoom vidéo est revenu (recadrage latéral)")
     checks += 1
+    return checks
+
+
+def check_phone_geometry_tails(player_src: str) -> int:
+    checks = 0
+    layout_declaration = _stacked_layout(player_src)
     # Les formes fautives (sans plafond, sans minimum, puis minimum a polarite
     # inversee) sont des prefixes de la forme corrigee : les chercher dans une
     # copie elaguee.
@@ -331,6 +579,12 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
         if expected not in layout_declaration:
             fail(f"contrôle échoué : {what}")
         checks += 1
+    return checks
+
+
+def check_phone_layout_labels(player_src: str) -> int:
+    checks = 0
+    layout_declaration = _stacked_layout(player_src)
     # Un label en double fait échouer apktool tard, sur un message qui ne dit pas
     # quelle méthode est en cause : on le refuse ici, à la source.
     # La forme de réparations anciennes peut rester plus d'une fois dans un arbre
@@ -344,6 +598,11 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
             fail(f"contrôle échoué : déclaration du label {label} attendue 1 fois, "
                  f"trouvée {declaration_count}")
         checks += 1
+    return checks
+
+
+def check_pip_overrides(player_src: str) -> int:
+    checks = 0
     # Garde-fou : l'entrée/sortie d'incrustation doit avoir ses propres overrides
     # publics, et l'activité doit continuer d'appliquer sa disposition quand elle
     # est redimensionnée (rotation, incrustation) sans être recréée.
@@ -362,6 +621,11 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
         if weak in player_src:
             fail(f"contrôle échoué : {weak} — ART rejetterait PlayerActivity")
         checks += 1
+    return checks
+
+
+def check_pip_guard(player_src: str) -> int:
+    checks = 0
     # Garde-fou : pendant l'incrustation, la disposition téléphone ne doit PLUS
     # s'appliquer. Le rappel PiP masque chat et saisie ; une réapplication
     # tardive (perte de focus du passage en PiP, changement de configuration)
@@ -383,10 +647,9 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
     # Le garde de twouichPhoneView a été écrit à l'envers : il rendait null dès
     # que l'identifiant était trouvé, donc le rappel PiP sortait aussitôt.
     # Contrôle de forme (le nom d'étiquette ne survit pas à un redécodage).
-    view_head = player_src.find(".method private twouichPhoneView(")
-    if view_head < 0:
+    view_body = _method_body(player_src, ".method private twouichPhoneView(")
+    if not view_body:
         fail("contrôle échoué : twouichPhoneView absent du lecteur")
-    view_body = player_src[view_head:player_src.find(".end method", view_head)]
     view_guard = re.search(
         r"twouichPhoneId\([^)]*\)I\s+move-result v(\d+)\s+(if-eqz|if-nez) v\1,",
         view_body,
@@ -397,8 +660,14 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
         fail("contrôle échoué : twouichPhoneView est inversé — le rappel PiP "
              "sortirait sans rien masquer")
     checks += 5
+    return checks
+
+
+def check_pip_order(player_src: str) -> int:
+    checks = 0
     # Ordre : le garde précède la mise en place de l'empilement, et l'écriture de
     # l'état précède la restauration appelée à la sortie d'incrustation.
+    pip_write = PHONE_PIP_STATE_NEEDLE
     stacked_at = player_src.find(".method private twouichPhoneStackedLayout()V")
     guard_at = player_src.find("if-eqz v11, :twouich_phone_layout_ok", stacked_at)
     exo_at = player_src.find('const-string v1, "ExoPlayer"', stacked_at)
@@ -417,6 +686,11 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
         fail("contrôle échoué : l'état d'incrustation est écrit trop tard — "
              "la sortie d'incrustation ne restaurerait pas l'empilement")
     checks += 2
+    return checks
+
+
+def check_state_fields_instance(player_src: str) -> int:
+    checks = 0
     # Garde-fou : nos champs d'état sont des champs D'INSTANCE — tout accès
     # statique (sget-boolean/sput-boolean) compile puis lève une
     # IncompatibleClassChangeError au premier tap (crash mesuré sur
@@ -429,6 +703,11 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
                 fail(f"contrôle échoué : {field} accédé en statique ({opcode}) — "
                      "c'est un champ d'instance, ART lèvera IncompatibleClassChangeError")
             checks += 1
+    return checks
+
+
+def check_grid_tap_hook(decoded: pathlib.Path) -> int:
+    checks = 0
     # Garde-fou : le tap → clic doit être branché AVANT la logique d'origine de
     # BaseGridView, sinon la grille consomme le premier appui et la carte reste
     # activable au seul second appui (le défaut constaté au doigt).
@@ -460,6 +739,12 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
     if grid_src.index(TAP_HOOK_CALL) > grid_src.index("iget-object v0, p0, Landroidx/leanback/widget/e;->g1"):
         fail("contrôle échoué : tap → clic branché après la logique de la grille")
     checks += 2
+    return checks
+
+
+def check_manifest_orientation(decoded: pathlib.Path) -> int:
+    """Aucune activite forcee en sensorLandscape ; multi-orientation fullSensor presente."""
+    checks = 0
     manifest_path = decoded / "AndroidManifest.xml"
     manifest_text = manifest_path.read_text(encoding="utf-8")
     if "android:screenOrientation=\"sensorLandscape\"" in manifest_text:
@@ -467,18 +752,37 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
     if "android:screenOrientation=\"fullSensor\"" not in manifest_text:
         fail("contrôle échoué : aucune activité multi-orientation fullSensor")
     checks += 1
-    manifest_features = manifest_path
-    feature_lines = [line for line in manifest_features.read_text(encoding="utf-8").splitlines()
+    return checks
+
+
+def check_manifest_features(decoded: pathlib.Path) -> int:
+    """Chaque uses-feature porte android:required="false" (une vérification par ligne)."""
+    checks = 0
+    manifest_path = decoded / "AndroidManifest.xml"
+    feature_lines = [line for line in manifest_path.read_text(encoding="utf-8").splitlines()
                      if "<uses-feature" in line]
     if not feature_lines or any('android:required="false"' not in line for line in feature_lines):
         fail("contrôle échoué : chaque uses-feature doit porter android:required=\"false\"")
     checks += len(feature_lines)
-    assets = check_brand_assets(decoded, here)
-    checks += assets
+    return checks
+
+
+def check_brand(decoded: pathlib.Path, here: pathlib.Path) -> int:
+    """Assets de marque copies dans l'arbre (identite visuelle) ; rend leur nombre."""
+    return check_brand_assets(decoded, here)
+
+
+def check_dead_red(decoded: pathlib.Path) -> int:
+    """Aucun visuel de l'arbre ne porte plus le rouge S0und (1 verification)."""
+    checks = 0
     logos = scan_dead_red(decoded)
     if logos:
         fail("le rouge de S0und subsiste sur : " + ", ".join(logos))
     checks += 1
+    return checks
+
+
+def stamp_greffes(decoded: pathlib.Path) -> None:
     # ── Empreinte des greffes (cf. STAMP_SUFFIX) ──────────────────────────────
     # Écrite seulement après des contrôles verts : un arbre estampillé est un
     # arbre dont les greffes sont celles de ce patch.py.
@@ -493,5 +797,67 @@ def verify(decoded: pathlib.Path, here: pathlib.Path,
                  "patchage, et un arbre réutilisé garde l'ancien texte "
                  "(désassembler à neuf : rm -rf " + str(decoded) + ")")
     stamp_file.write_text(stamp_now + "\n", encoding="utf-8")
+
+
+def _check_registre() -> None:
+    """Chaque controle `check_*` de ce module est appele par verify() (0 verification).
+
+    Sans ce garde-fou, un controle ajoute mais oublie dans verify() ferait
+    baisser le compte du build sans autre bruit qu'un nombre plus petit. Les
+    appels sont lus dans l'AST de verify() : une mention en commentaire ou en
+    docstring ne compte pas.
+    """
+    arbre = ast.parse(textwrap.dedent(inspect.getsource(verify)))
+    appeles = {
+        n.func.id for n in ast.walk(arbre)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+    }
+    orphelins = sorted(
+        nom for nom, obj in globals().items()
+        if nom.startswith("check_") and inspect.isfunction(obj)
+        and getattr(obj, "__module__", "") == __name__
+        and nom not in appeles
+    )
+    if orphelins:
+        fail("contrôle échoué : controle(s) defini(s) dans controles.py mais pas "
+             "appele(s) par verify() : " + ", ".join(orphelins))
+
+
+def verify(decoded: pathlib.Path, here: pathlib.Path,
+           brand: dict[str, str], args) -> int:
+    """Rejoue tous les controles de l'arbre et rend le nombre de verifications.
+
+    Enchaine les controles nommes `check_*` ci-dessus : chacun rend le nombre
+    de verifications qu'il ajoute et echoue (`fail`) a la premiere regression.
+    L'ordre garde les messages d'echec dans l'ordre historique du build.
+    """
+    print("[5/5] Contrôles")
+    _check_registre()
+    player_src = _read(decoded, _PLAYER_SMALI)
+    phone_layout_text = _read(decoded, _PLAYER_LAYOUT)
+    checks = 0
+    checks += check_needles(decoded, brand)
+    checks += check_app_info(decoded, args)
+    checks += check_chat_toggle_removed(phone_layout_text)
+    checks += check_setvisibility_registers(player_src)
+    checks += check_chat_tint(player_src)
+    checks += check_window_focus_callback(player_src)
+    checks += check_resume_chat_restore(player_src)
+    checks += check_chat_restore_guard(player_src)
+    checks += check_chat_pref_contract(player_src)
+    checks += check_phone_layout_geometry(player_src, phone_layout_text)
+    checks += check_phone_geometry_tails(player_src)
+    checks += check_phone_layout_labels(player_src)
+    checks += check_pip_overrides(player_src)
+    checks += check_pip_guard(player_src)
+    checks += check_pip_order(player_src)
+    checks += check_state_fields_instance(player_src)
+    checks += check_grid_tap_hook(decoded)
+    checks += check_manifest_orientation(decoded)
+    checks += check_manifest_features(decoded)
+    assets = check_brand(decoded, here)
+    checks += assets
+    checks += check_dead_red(decoded)
+    stamp_greffes(decoded)
     log(f"{checks} contrôles OK ({assets} assets de marque + 1 balayage du rouge)")
     return checks
