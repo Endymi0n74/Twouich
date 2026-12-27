@@ -127,7 +127,7 @@ WHATS_NEW_EN: dict[str, list[str]] = {
         "**What does not change.** The `com.s0und.s0undtv` package, the signing "
         "certificate, the `Endymi0n74/Twouich` repository and the "
         "`Twouich_v1.0.34.apk` file name: the update from v1.0.33 installs over "
-        "it, Twitch session kept. `update.json` stays on the published v1.0.33.",
+        "it, Twitch session kept.",
         "**Removal guard rails.** `controles.check_no_phone()` rejects any "
         "return of the `com/twouich/phone` package, of "
         "`PlayerKeepAlive`/`TapClick`, of the `twouich_phone*` markers in "
@@ -139,7 +139,10 @@ WHATS_NEW_EN: dict[str, list[str]] = {
         "`test_smali_branches.py` 32/32; `test_apk.py` 29 OK "
         "(`ALLOW_UPDATE_JSON_LAG=1`); `test_brand.py` OK; `sync-readme.py "
         "--check` OK; `run_tests.py --check` (23 entries); CI `--scope ci` "
-        "17/17; `check-secrets.py` 0 secret.",
+        "17/17; `check-secrets.py` 0 secret. **Checked on Freebox Pop on 27/12**: "
+        "self-test 31/31 at launch, TV interface and TwouichTV pages, two real "
+        "streams with no read error (297 playlists, no ad served) — "
+        "`DEVICE-JOURNAL.md` section 8.32.",
     ],
     "v1.0.33": [
         "**TV-to-phone chat parity, source in hand.** Full inventory of the "

@@ -95,9 +95,19 @@ Version locale `v1.0.34` (`versionCode 181`, non publiée, non commitée ;
   réel observé). Piège corrigé au passage : `test-live.sh` tuait son propre
   lanceur quand sa ligne de commande contenait `logcat`. Détail :
   `DEVICE-JOURNAL.md` § 8.32.
+- **Publication (27/12, 19:09 UTC).** Commit `ba3196a` poussé sur `master`,
+  tag `v1.0.34` ; le run tag `52157541512` est vert : build signé Linux,
+  release `Twouich v1.0.34` créée avec `Twouich_v1.0.34.apk` (11 235 074 o)
+  et `changelog.html` (2 075 o), octets servis = livrable
+  (`37327b3a…dc4ff4`), `--scope release` et `--scope dist` verts. Annonce :
+  `update.json` décrit la v1.0.34 (versionCode 181, `ReleaseDate`
+  2026-12-27T19:11:31Z), README FR/EN régénérés par `sync-readme.py`
+  (lien de release dans Installation, Nouveautés régénérées, captures
+  splash et accueil refaites sur la Freebox). Le workflow CI vérifie
+  désormais la page Nouveautés au nom `TwouichTV` (`TwouichTV v1.0.34`).
 - **Non fait.** Aucune coupure publicitaire réelle observée sur la Freebox ;
   pas de test sur émulateur pour la v1.0.34 ; mise à jour automatique non
-  rejouée (v1.0.34 non publiée).
+  rejouée (la v1.0.34 est publiée : parcours 180 → 181 à observer).
 
 ## v1.0.33 — 27 décembre 2026 : parité chat TV → téléphone, peau du chat
 

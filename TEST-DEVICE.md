@@ -7,7 +7,7 @@ retirées **pendant** une coupure réelle — et pas seulement que l'app « a l'
 
 | Point | Valeur |
 |---|---|
-| Version validée sur appareil | **`v1.0.34`** (versionCode 181), mesure du **27/12/2026** (Freebox Player POP, Android 10) — candidate locale non publiée |
+| Version validée sur appareil | **`v1.0.34`** (versionCode 181), mesure du **27/12/2026** (Freebox Player POP, Android 10) — publiée le 27/12/2026 |
 | Verdict self-test | **`SELFTEST 31/31 verifications, flux filtre : 328 octets`** — sonde `app_process` sur le dex du livrable, puis au lancement de l'app installée |
 | Octets installés | SHA-256 `37327b3a…dc4ff4` = `dist/Twouich_v1.0.34.apk` (relevé sur l'appareil et après `pull`) |
 | Version publiée | **`v1.0.33`** (versionCode 180, 27/12/2026) — `update.json` la décrit |
@@ -18,9 +18,8 @@ et « Followed Channels (19) », session Twitch conservée), pages À propos, No
 au nom TwouichTV. Lecture réelle : deux captures de 5 min (Niniste 147 playlists, JLTomy 150
 playlists), `chaine captee` tracée pour chacune, 0 erreur de lecture, 0 marqueur inconnu, **aucune
 pub servie pendant la capture** (pas de retrait réel observé) ; le retrait est prouvé par le
-self-test 31/31 sur les octets du livrable. Mise à jour automatique non rejouée : rien de plus
-récent n'est publié (`update.json` reste sur la v1.0.33, 180 < 181). Détail : `DEVICE-JOURNAL.md`
-§ 8.32.
+self-test 31/31 sur les octets du livrable. Mise à jour automatique non rejouée : la v1.0.34 est la dernière annoncée (181 = version
+installée, aucun dialogue attendu). Détail : `DEVICE-JOURNAL.md` § 8.32.
 
 ## Par objectif — la commande et sa section
 

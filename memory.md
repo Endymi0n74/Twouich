@@ -22,9 +22,9 @@ retirée. Le paquet `com.s0und.s0undtv`, la clé de signature et le dépôt
 - Sortie : `dist/Twouich_v1.0.34.apk` — 11 235 074 o, SHA-256
   `37327b3acad5b0a5796677348eaa94a89a24f683fa021f10630331a33dcd4ff4`,
   signé v1+v2+v3, versionCode 181. `dist/*.apk` est ignoré par git sauf les
-  trois APK suivis `v1.0.25`, `v1.0.28`, `v1.0.29` ; `v1.0.30`, `v1.0.31`
-  et `v1.0.33` sont publiés, `v1.0.32` et `v1.0.34` sont des candidats
-  locaux non publiés. `dist/Twouich_v1.0.31.apk` est l'asset publié
+  trois APK suivis `v1.0.25`, `v1.0.28`, `v1.0.29` ; `v1.0.30`, `v1.0.31`,
+  `v1.0.33` et `v1.0.34` sont publiés, `v1.0.32` est un candidat local
+  non publié. `dist/Twouich_v1.0.31.apk` est l'asset publié
   (`d3fc3e9f…`), restauré le 26/12 après qu'un build intermédiaire local
   l'a écrasé.
 - Outils : `tools/apktool-3.0.3.jar`, `tools/uber-apk-signer.jar`
@@ -39,30 +39,35 @@ retirée. Le paquet `com.s0und.s0undtv`, la clé de signature et le dépôt
 
 ## Version courante
 
-- `v1.0.34` — versionCode 181 — 27 décembre 2026 — **candidate locale, non
-  publiée, non commitée** : retrait complet de la version téléphone et
-  renommage de l'application en TwouichTV (nom sous l'icône, manifeste,
-  pages, visuels au mot-symbole `TWOUICHTV`). Moteur TV inchangé.
+- `v1.0.34` — versionCode 181 — 27 décembre 2026 — **publiée** : retrait
+  complet de la version téléphone et renommage de l'application en
+  TwouichTV (nom sous l'icône, manifeste, pages, visuels au mot-symbole
+  `TWOUICHTV`). Moteur TV inchangé.
 - `dist/Twouich_v1.0.34.apk` : 11 235 074 o, SHA-256 `37327b3a…dc4ff4`.
   Build : **107 contrôles OK** (31 assets de marque + 1 balayage du rouge).
-- `update.json` et les README restent sur la dernière release publiée,
-  **v1.0.33** : plus aucun fichier de `dist/` n'est candidat à la place de
-  `update.json` (voir Politiques).
-- Release publiée la plus récente : `v1.0.33` (versionCode 180, 27 décembre
-  2026) — https://github.com/Endymi0n74/Twouich/releases/tag/v1.0.33 ;
-  `update.json` la décrit (versionCode 180, `ReleaseDate`
-  2026-12-27T10:45:58Z, `hasChangeLog: true`) ; l'asset servi et le livrable
-  local sont identiques (SHA-256 `20321428…`, 11 349 013 o).
-- Tags : `v1.0.33`, `v1.0.31`, `v1.0.30`, `v1.0.29`, `v1.0.28`, `v1.0.26`,
-  `v1.0.25`. `v1.0.25` reste volontairement : miroir de l'APK amont du repli.
+- Release publiée la plus récente : `v1.0.34` (versionCode 181, 27 décembre
+  2026) — https://github.com/Endymi0n74/Twouich/releases/tag/v1.0.34 ;
+  `update.json` la décrit (versionCode 181, `ReleaseDate`
+  2026-12-27T19:11:31Z, `hasChangeLog: true`) ; l'asset servi et le livrable
+  local sont identiques (SHA-256 `37327b3a…`, 11 235 074 o), avec
+  `changelog.html` (2 075 o). La v1.0.33 (180) reste publiée.
+- `update.json` et les README (FR et EN) décrivent **v1.0.34** : bloc
+  d'installation vers l'asset de la release, section Nouveautés régénérée ;
+  les captures `images/splash-twouich.jpg` et `images/accueil-twouich.jpg`
+  sont refaites sur la Freebox Pop en v1.0.34 (mot-symbole `TWOUICHTV`,
+  accueil violet).
+- Tags : `v1.0.34`, `v1.0.33`, `v1.0.31`, `v1.0.30`, `v1.0.29`, `v1.0.28`,
+  `v1.0.26`, `v1.0.25`. `v1.0.25` reste volontairement : miroir de l'APK
+  amont du repli.
 - Appareils : la v1.0.34 est vérifiée sur la Freebox Player POP (Android 10)
   le 27/12 : installée par-dessus la v1.0.31 (données et session Twitch
   conservées), octets installés = livrable (SHA `37327b3a…`), self-test 31/31
   (sonde puis lancement), interface TV et pages TwouichTV, deux captures de
   5 min (147 + 150 playlists, 0 erreur, 0 marqueur inconnu, aucune pub
   servie). Aucune coupure pub réelle observée ; mise à jour automatique non
-  rejouée (v1.0.34 non publiée) ; pas de test sur émulateur pour la v1.0.34.
-  Détail : `DEVICE-JOURNAL.md` § 8.32.
+  rejouée (la v1.0.34 est la dernière annoncée : 181 = version installée) ;
+  pas de test sur émulateur pour la v1.0.34. Détail : `DEVICE-JOURNAL.md`
+  § 8.32.
 
 ## Architecture
 
@@ -114,11 +119,11 @@ pas ce tableau.
   `tests.txt`, une commande en double, une portée inconnue ou vide, un
   script absent et un test nommé directement dans un workflow. Lecteurs :
   CI, radar, `test_script_paths` (portée `behaviour`) et `AGENTS.md`.
-- **Portées** : `--scope ci` 17/17 ; `--scope local` 2/2 (dont `test_apk`
-  avec `ALLOW_UPDATE_JSON_LAG=1` tant que v1.0.34 n'est pas publiée) ;
-  `--scope dist` 1/1 après publication seulement (`check-dist.sh --check`
-  échouerait sur v1.0.34, pas encore d'asset : voir Politiques) ;
-  `--scope release` 1/1 ; `--scope radar` 1/1.
+- **Portées** : `--scope ci` 17/17 ; `--scope local` 2/2 (`test_apk` sans
+  drapeau : `update.json` décrit v1.0.34) ; `--scope dist` 1/1 (v1.0.34
+  publiée et identique à son asset ; v1.0.32 n'a pas d'asset et reste hors
+  de `--check`, voir Politiques) ; `--scope release` 1/1 ; `--scope radar`
+  1/1.
 - **Compteurs observés** (27/12, v1.0.34, retrait téléphone + TwouichTV) :
   smali 32/32 ; sync-readme 29 OK ; update 26/26 avec `work/decoded`
   (15/15 sans arbre) ; Vaft 20/20 ; chemins 77/77 ; `test_run_tests_check`
@@ -131,9 +136,8 @@ pas ce tableau.
   installation, navigation manuelle) que la CI ne joue pas.
 - **APK de `dist/`** : simulation hors ligne `bash patch/check-dist.sh` :
   8 signatures valides le 27/12 (v1.0.25 à v1.0.34, dont v1.0.32) ;
-  `--check` compare chaque APK à l'asset de sa release : v1.0.32 et v1.0.34,
-  non publiées, n'ont pas d'asset et échoueraient tant qu'elles ne sont pas
-  publiées.
+  `--check` compare chaque APK à l'asset de sa release : v1.0.34 est
+  identique à son asset ; v1.0.32, non publiée, n'a pas d'asset.
 - **Test hors ligne de `check-dist.sh`** : `test_check_dist.sh` (27/27)
   remplace `curl` et `java` par des faux exécutables ; couvre l'asset identique,
   la signature incomplète, le vérificateur en échec, le certificat différent,
@@ -186,10 +190,10 @@ pas ce tableau.
 
 - `dist/` est l'historique local des livrables publiés, pas un dossier de
   sortie. Il ne contient que des APK identiques à un asset de release, plus
-  les candidats locaux explicitement assumés (v1.0.32, v1.0.34).
-- Huit APK : v1.0.25, v1.0.28, v1.0.29 (suivis par git), v1.0.30, v1.0.31
-  et v1.0.33 (publiés, ignorés par git), v1.0.32 et v1.0.34 (candidats
-  locaux non publiés, ignorés par git).
+  le candidat local explicitement assumé (v1.0.32).
+- Huit APK : v1.0.25, v1.0.28, v1.0.29 (suivis par git), v1.0.30, v1.0.31,
+  v1.0.33 et v1.0.34 (publiés, ignorés par git), v1.0.32 (candidat local
+  non publié, ignoré par git).
 - Le livrable courant de `build.sh` doit rester présent ; aucun
   intermédiaire ni APK non signé n'y a sa place.
 - Aucun retrait sans décision explicite : il couvre une suppression
@@ -229,10 +233,10 @@ Liste détaillée (bénéfice, risque TV, ampleur) : `EVOLUTIONS.md`. Rien
 n'y est implémenté : fin des imports `*`, constantes smali rapprochées de
 leur module, garde-fou des chiffres de la doc, fausse fixture `java`,
 validation sur appareil de la version TV seule (v1.0.34 faite sur la Freebox
-Pop le 27/12 ; restent splash, nom sous l'icône, émulateur, coupure pub
-réelle, mise à jour par-dessus la v1.0.33), captures
-`images/` rafraîchies avec le mot-symbole `TWOUICHTV`, en-tête d'archive
-pour `DEVICE-JOURNAL.md` (mesures de la version téléphone retirée).
+Pop le 27/12 ; restent nom sous l'icône, émulateur, coupure pub réelle, mise
+à jour depuis la v1.0.33), rafraîchissement des captures `images/` restantes
+(`reglage-accent-twouich.jpg`, `maj-*`), en-tête d'archive pour
+`DEVICE-JOURNAL.md` (mesures de la version téléphone retirée).
 
 ## Ressources
 
@@ -248,7 +252,7 @@ pour `DEVICE-JOURNAL.md` (mesures de la version téléphone retirée).
 ## Renvois
 
 - Historique daté : `JOURNAL.md` — repli baseline, releases v1.0.25 à
-  v1.0.33, peau téléphone et v1.0.32 locale, retrait téléphone et
+  v1.0.34, peau téléphone et v1.0.32 locale, retrait téléphone et
   TwouichTV (v1.0.34), nettoyages, table `dist/`, découpage et preuve
   finale.
 - Campagnes appareil : `DEVICE-JOURNAL.md`.
