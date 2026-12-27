@@ -21,12 +21,12 @@ v1.0.32 locale, docs et `EVOLUTIONS.md`) · 26/12 soir (sélecteur
 Twitch, panneau Récompenses, pause du chat, v1.0.32 locale) · 27/12
 (parité chat TV → téléphone, rotation du panneau d'émoticônes, peau du
 chat ; v1.0.33 publiée le 27/12) · 27/12 (retrait complet de la version
-téléphone, renommage en TwouichTV ; v1.0.34 locale).
+téléphone, renommage en TwouichTV ; v1.0.34 publiée le 27/12).
 
-## 27 décembre 2026 — retrait de la version téléphone, renommage en TwouichTV (v1.0.34 locale)
+## 27 décembre 2026 — retrait de la version téléphone, renommage en TwouichTV (v1.0.34)
 
-Version locale `v1.0.34` (`versionCode 181`, non publiée, non commitée ;
-`update.json` reste sur la v1.0.33 publiée). Aucun commit, tag ni release.
+Version `v1.0.34` (`versionCode 181`) : campagne locale puis publiée le
+27/12 (voir « Publication » ci-dessous et `memory.md` pour l'état courant).
 
 - **Demande.** « Retirer la version téléphone entièrement et renommer
   l'application en TwouichTV ». Tout est resté sur disque.

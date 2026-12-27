@@ -10,7 +10,7 @@ retirées **pendant** une coupure réelle — et pas seulement que l'app « a l'
 | Version validée sur appareil | **`v1.0.34`** (versionCode 181), mesure du **27/12/2026** (Freebox Player POP, Android 10) — publiée le 27/12/2026 |
 | Verdict self-test | **`SELFTEST 31/31 verifications, flux filtre : 328 octets`** — sonde `app_process` sur le dex du livrable, puis au lancement de l'app installée |
 | Octets installés | SHA-256 `37327b3a…dc4ff4` = `dist/Twouich_v1.0.34.apk` (relevé sur l'appareil et après `pull`) |
-| Version publiée | **`v1.0.33`** (versionCode 180, 27/12/2026) — `update.json` la décrit |
+| Version publiée | **`v1.0.34`** (versionCode 181, 27/12/2026) — `update.json` la décrit (release « latest ») |
 
 La v1.0.34 est la version TV seule renommée TwouichTV : interface TV intacte (rails « Followed (2) »
 et « Followed Channels (19) », session Twitch conservée), pages À propos, Nouveautés
