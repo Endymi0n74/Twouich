@@ -68,6 +68,16 @@ v1.0.35 », update.json après la release, README et check-release.sh. »
   (versionCode 182, `ReleaseDate` 2026-12-27T20:35:46Z), README FR/EN
   régénérés par `sync-readme.py` (lien de release, Nouveautés), docs
   recalées.
+- **Vérification CI (27/12).** Run master `52167636471` (contenu `745dfb4`)
+  vert ; run tag `52167640590` vert (build signé Linux, release publiée,
+  `--scope release` et `--scope dist` 4/4). Runs du commit d'annonce
+  `34d38c9` : master `52168275021` et tag `52168282131` verts — rebuild
+  identique, `published_guard` « aucun upload » (assets du 27/12 20:35:48
+  intacts), octets servis = livrable. `bash patch/check-release.sh` : 4/4 ✅
+  (livrable local, `update.json` sur `origin/master`, assets, drapeau
+  « latest », titre `TwouichTV v1.0.35`, octets servis = livrable) ;
+  `check-dist.sh --check` en local : 8/9 APK identiques à leurs assets
+  (v1.0.25 à v1.0.35) ; seul v1.0.32, jamais publié, répond 404 (attendu).
 
 ## 27 décembre 2026 — dépôt et releases renommés en TwouichTV
 
