@@ -24,7 +24,29 @@ chat ; v1.0.33 publiée le 27/12) · 27/12 (retrait complet de la version
 téléphone, renommage en TwouichTV ; v1.0.34 publiée le 27/12 ; dépôt et
 releases renommés en TwouichTV ; v1.0.35 embarque l'URL TwouichTV ; captures
 README refaites et mise à jour 181 → 182 par l'app sur la Freebox ;
-captures ajoutées aux README).
+captures ajoutées aux README ; contrôle des images locales README dans
+`test_sync_readme`).
+
+## 27 décembre 2026 — contrôle des images locales des README dans test_sync_readme
+
+Demande : « Ajoute un contrôle dans test_sync_readme qui vérifie que chaque
+image locale citée dans les README existe et que FR et EN citent la même
+liste, puis relance le test. »
+
+- **Contrôle ajouté** (`patch/tests/test_sync_readme.py`). `local_images()`
+  extrait les chemins locaux des images Markdown en ligne `![…](…)` (titre
+  `"…"` et chemin `<…>` acceptés, URL `http(s)://`, `//` et `data:`
+  ignorées) ; `image_problems()` signale une image locale absente du disque
+  (chemin relatif à la racine du dépôt) et une liste différente entre
+  `README.md` et `README.en.md` (absente d'un côté ou ordre différent).
+  Quatre cas négatifs exercés : fichier absent (`images/absent.jpg`), image
+  citée seulement en FR, seulement en EN, même contenu dans un autre ordre ;
+  cas positifs : chemins cohérents, images distantes ignorées, syntaxes
+  titre et chevrons. Sur les README réels : 5 images locales, présentes et
+  dans le même ordre en FR et EN.
+- **Résultat.** `test_sync_readme.py` : 35/35 (27 avant) ; `sync-readme.py
+  --check` vert ; `check-secrets.py` 0 secret. Travail laissé sur disque,
+  non commité (AGENTS.md § 2.1).
 
 ## 27 décembre 2026 — les trois captures refaites ajoutées aux README FR et EN
 

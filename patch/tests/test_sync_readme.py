@@ -10,7 +10,12 @@ Teste le générateur `patch/sync-readme.py` sans toucher aux README réels :
   - --check refuse une URL de release pour une version non publiée (FR et EN),
     et refuse la phrase locale quand la version est publiée (FR et EN) ;
   - version_positions lit la version dans les deux formes de ligne ;
-  - les README réels restent verts et sans URL de release hors publication.
+  - chaque image locale citée en Markdown `![…](…)` dans les README existe
+    sur disque et README.md et README.en.md citent la même liste (images
+    distantes ignorées ; absente, manquante d'un côté ou ordre différent →
+    écart signalé) ;
+  - les README réels restent verts, sans URL de release hors publication, et
+    leurs images locales existent avec la même liste en FR et EN.
 
 Aucun numéro de version n'est codé en dur : l'entrée « locale » est la plus
 récente du CHANGELOG, l'entrée « publiée » est la première des précédentes
@@ -23,6 +28,7 @@ import importlib.util
 import io
 import json
 import pathlib
+import re
 import sys
 import tempfile
 
@@ -59,6 +65,40 @@ def run_check(fr_lines: list[str], en_lines: list[str], entries: list[dict]) -> 
     with contextlib.redirect_stdout(buffer):
         code = sync.check(fr_lines, en_lines, entries)
     return code, buffer.getvalue()
+
+
+IMAGE_RE = re.compile(r"!\[[^\]]*\]\(\s*(?:<([^>]+)>|([^)\s]+))")
+
+
+def local_images(lines: list[str]) -> list[str]:
+    """Chemins locaux des images Markdown en ligne, dans l'ordre (URL ignorées)."""
+    images: list[str] = []
+    for line in lines:
+        for match in IMAGE_RE.finditer(line):
+            target = match.group(1) or match.group(2)
+            if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", target) or target.startswith("//"):
+                continue
+            images.append(target)
+    return images
+
+
+def image_problems(fr_lines: list[str], en_lines: list[str], root: pathlib.Path) -> list[str]:
+    """Écarts d'images : fichier local absent, ou listes FR et EN différentes."""
+    fr, en = local_images(fr_lines), local_images(en_lines)
+    out: list[str] = []
+    for name, images in (("README.md", fr), ("README.en.md", en)):
+        for target in images:
+            if not (root / target).is_file():
+                out.append(f"{name} : image locale absente du disque : {target}")
+    if fr != en:
+        only_fr = [t for t in fr if t not in en]
+        only_en = [t for t in en if t not in fr]
+        if only_fr or only_en:
+            detail = f"FR seulement : {only_fr or 'aucune'} ; EN seulement : {only_en or 'aucune'}"
+        else:
+            detail = "même contenu, ordre différent"
+        out.append(f"README.md et README.en.md ne citent pas la même liste d'images locales ({detail})")
+    return out
 
 
 entries = sync.parse_changelog(sync.CHANGELOG_PATH.read_text(encoding="utf-8"))
@@ -215,18 +255,51 @@ with tempfile.TemporaryDirectory() as tmp:
         expect(versions == [local_version, local_version, local_version],
                f"version_positions lit la version sur la ligne {label} et la commande adb")
 
-    # ── 8. README réels : --check reste vert, aucune URL hors publication ────
+    # ── 8. Images locales : présentes sur disque, même liste FR et EN ────────
+    img_fr = ["![Splash](images/splash-twouich.jpg)", "![Accueil](images/accueil-twouich.jpg)"]
+    img_en = ["![Splash](images/splash-twouich.jpg)", "![Home](images/accueil-twouich.jpg)"]
+    expect(image_problems(img_fr, img_en, ROOT) == [],
+           "images locales présentes et mêmes chemins FR/EN : aucun écart")
+    missing = image_problems(img_fr + ["![Absent](images/absent.jpg)"], img_en, ROOT)
+    expect(any("absente du disque" in p and "images/absent.jpg" in p for p in missing),
+           "image locale absente du disque → écart signalé")
+    only_fr_img = image_problems(img_fr + ["![Capture](images/maj-dialogue.jpg)"], img_en, ROOT)
+    expect(any("FR seulement" in p and "images/maj-dialogue.jpg" in p for p in only_fr_img),
+           "image citée seulement en FR → listes différentes signalées")
+    only_en_img = image_problems(img_fr, img_en + ["![Capture](images/maj-installeur.jpg)"], ROOT)
+    expect(any("EN seulement" in p and "images/maj-installeur.jpg" in p for p in only_en_img),
+           "image citée seulement en EN → listes différentes signalées")
+    reordered = image_problems(img_fr, list(reversed(img_en)), ROOT)
+    expect(any("ordre différent" in p for p in reordered),
+           "même image dans un autre ordre → listes différentes signalées")
+    expect(image_problems(
+               ["![CI](https://example.org/badge.svg)", "![Badge](//example.org/b.svg)"],
+               [], ROOT) == [],
+           "les images distantes (URL) ne comptent pas comme images locales")
+    expect(local_images(["![Accueil](images/accueil-twouich.jpg \"titre\")",
+                         "![Chemin](<images/foo bar.jpg>)"])
+           == ["images/accueil-twouich.jpg", "images/foo bar.jpg"],
+           "images Markdown en ligne : titre entre guillemets et chemin entre chevrons reconnus")
+
+    # ── 9. README réels : --check reste vert, aucune URL hors publication ────
     sync.UPDATE_JSON_PATH = ROOT / "update.json"
     newest_real = entries[0]["version"]
     fr_real = sync.README_PATH.read_text(encoding="utf-8").replace("\r\n", "\n").split("\n")
     en_real = sync.README_EN_PATH.read_text(encoding="utf-8").replace("\r\n", "\n").split("\n")
     code, output = run_check(fr_real, en_real, entries)
     expect(code == 0, "README FR et EN du dépôt alignés sur le CHANGELOG (--check vert)")
+    real_images = image_problems(fr_real, en_real, ROOT)
+    expect(not real_images,
+           "README réels : chaque image locale existe et FR/EN citent la même liste "
+           f"({len(local_images(fr_real))} images)")
+    for problem in real_images:
+        print(f"     {problem}")
     if not sync.is_published(newest_real):
         real_url = (f"https://github.com/{sync.REPO}/releases/download/{newest_real}/"
                     f"Twouich_{newest_real}.apk")
         expect(real_url not in "\n".join(fr_real + en_real),
                f"README réels : aucune URL de release pour {newest_real} non publiée")
 
-print(f"{len(problems)} problème(s)" if problems else "OK — sync-readme : publication et mode local conformes")
+print(f"{len(problems)} problème(s)" if problems
+      else "OK — sync-readme : publication, mode local et images des README conformes")
 sys.exit(1 if problems else 0)
