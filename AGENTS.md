@@ -123,7 +123,7 @@ Les documents sont en français.
 3. **Le tag Git doit être identique au `VersionName`.** L'updater s'appuie dessus. Le titre de la release est `TwouichTV <VersionName>` (ex. `TwouichTV v1.0.34`).
 4. Joindre à la release l'APK de `dist/` **et** `changelog.html` (copie de `work/decoded/assets/S0undTV_changelog.html`). Sans ce fichier, la page « Nouveautés » est vide.
 5. Annoncer le SHA-256 de l'APK. La reproductibilité se prouve par `bash patch/check-reproducible.sh` : il copie la référence avant le build, reconstruit, compare octet pour octet, puis relit zipalign et les schémas de signature v1/v2/v3.
-6. Vérifier avec `bash patch/check-release.sh`. Il contrôle `update.json`, le tag, les assets et les octets servis. Il doit échouer (code 1) sur une version inexistante.
+6. Vérifier avec `bash patch/check-release.sh`. Il contrôle `update.json`, le tag, le titre de la release (`TwouichTV <VersionName>`), les assets et les octets servis. Il doit échouer (code 1) sur une version inexistante.
 7. Rappeler à l'utilisateur de sauvegarder `keys/twouich.keystore` hors du dossier.
 8. **Quand `update.json` est poussé** (la nouvelle version y figure) : relancer `python patch/sync-readme.py` — le bloc d'installation des deux README passe de « Version locale, non publiée » au lien de la release — puis commiter les README et vérifier `python patch/sync-readme.py --check` (vert). Sans cela, la CI échoue sur ce contrôle.
 

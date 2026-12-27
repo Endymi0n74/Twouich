@@ -105,6 +105,9 @@ if command -v gh >/dev/null 2>&1; then
         echo "$ASSETS" | grep -qx "changelog.html" && ok "asset changelog.html présent" \
             || ko "asset changelog.html absent — la page « Nouveautés » restera vide"
     fi
+    REL_TITLE="$(gh release view "$VERSION_NAME" -R "$REPO" --json name --jq '.name' 2>/dev/null)"
+    [ "$REL_TITLE" = "TwouichTV $VERSION_NAME" ] && ok "titre de la release : TwouichTV $VERSION_NAME" \
+        || ko "titre de la release = « ${REL_TITLE:-absent} », attendu « TwouichTV $VERSION_NAME »"
     LATEST="$(gh release list -R "$REPO" --limit 1 --json tagName --jq '.[0].tagName' 2>/dev/null)"
     [ "$LATEST" = "$VERSION_NAME" ] && ok "c'est la release « latest »" \
         || ko "la release « latest » est $LATEST — or AutoUpdateService tape releases/latest/download/"

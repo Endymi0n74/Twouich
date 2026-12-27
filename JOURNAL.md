@@ -57,7 +57,12 @@ releases renommés en TwouichTV).
   107 contrôles OK, signature et certificat vérifiés, nouvelle URL dans les
   pages et l'updater ; il produit un APK de SHA `d9a513c4…` (non publié,
   l'URL embarquée ayant changé) ; `dist/Twouich_v1.0.34.apk` restauré à
-  l'identique (`37327b3a…`).
+  l'identique (`37327b3a…`). Run CI master `52163342106` vert (build
+  « dépôt TwouichTV », 107 contrôles OK, portée ci 17/17).
+  `bash patch/check-release.sh` : 4/4 étages verts avec « Dépôt :
+  Endymi0n74/TwouichTV ». `check-release.sh` contrôle désormais aussi le
+  titre de la release (`TwouichTV <VersionName>`), règle notée dans
+  `AGENTS.md` § 8 ; crédits README passés à « TwouichTV est basé… ».
 
 ## 27 décembre 2026 — retrait de la version téléphone, renommage en TwouichTV (v1.0.34)
 
