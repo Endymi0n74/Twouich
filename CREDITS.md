@@ -4,7 +4,7 @@
 
 | Projet | Rôle | Attribution |
 |---|---|---|
-| **S0undTV** — https://github.com/S0und/S0undTV | application Twitch pour Android TV dont Twouich est un **build modifié**. Closed source : seul le binaire est publié par son auteur. | Toute l'application, son UI, son lecteur ExoPlayer, son intégration Twitch et ses fonctions (chat, emotes BTTV/FFZ/7TV, PiP, VOD, notifications) sont l'œuvre de **S0und** et de ses contributeurs. Les captures de `images/` proviennent de son dépôt. |
+| **S0undTV** — https://github.com/S0und/S0undTV | application Twitch pour Android TV dont Twouich est un **build modifié**. Closed source : seul le binaire est publié par son auteur. | Toute l'application, son UI, son lecteur ExoPlayer, son intégration Twitch et ses fonctions (chat, emotes BTTV/FFZ/7TV, PiP, VOD, notifications) sont l'œuvre de **S0und** et de ses contributeurs ; les captures de `images/` montrent l'application TwouichTV sur Freebox Pop (27/12/2026). |
 | **Streamlink** — https://github.com/streamlink/streamlink | l'implémentation de référence du nettoyage des plages publicitaires Twitch (`plugins/twitch.py`) a servi de base aux règles de `PlaylistSanitizer` (plages `stitched-ad`, titres `Amazon`, fermeture de zone sur `#EXT-X-TWITCH-LIVE-SEQUENCE` ou la DATERANGE live — depuis la v1.0.17 ; le `#EXT-X-DISCONTINUITY`, lui, est conservé pour le saut de timeline). | Logique réimplémentée en smali pour Android ; merci aux mainteneurs de Streamlink. |
 | **ExoPlayer** (Google) | lecteur utilisé par l'application ; Twouich ne fait que s'insérer dans sa chaîne de sources de données. | — |
 | **apktool / uber-apk-signer / jadx** | outillage de désassemblage, de signature et d'analyse. | — |

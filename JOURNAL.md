@@ -22,7 +22,36 @@ Twitch, panneau Récompenses, pause du chat, v1.0.32 locale) · 27/12
 (parité chat TV → téléphone, rotation du panneau d'émoticônes, peau du
 chat ; v1.0.33 publiée le 27/12) · 27/12 (retrait complet de la version
 téléphone, renommage en TwouichTV ; v1.0.34 publiée le 27/12 ; dépôt et
-releases renommés en TwouichTV ; v1.0.35 embarque l'URL TwouichTV).
+releases renommés en TwouichTV ; v1.0.35 embarque l'URL TwouichTV ; captures
+README refaites et mise à jour 181 → 182 par l'app sur la Freebox).
+
+## 27 décembre 2026 — captures README sur la Freebox POP, mise à jour 181 → 182 par l'app
+
+Demande : « Refais sur la Freebox Pop la capture du réglage d'accent et
+les captures maj-* pour le README, avec le nom TwouichTV. »
+
+- **Réglage d'accent (Freebox Pop, v1.0.35).** Accueil → Settings →
+  Settings → General settings → Accent color : liste des accents avec
+  « TwouichTV » coché, accueil violet et aperçu du direct à gauche.
+  Capture 1920×1080 → 1280×720 : `images/reglage-accent-twouich.jpg`
+  (95 522 o, SHA-256 `0eeb0482…`).
+- **Parcours de mise à jour rejoué sur la Freebox (181 → 182 par l'app).**
+  Rétrogradation volontaire `adb install -r -d dist/Twouich_v1.0.34.apk`
+  (`firstInstallTime` inchangé), lancement à froid : `UpdateActivity`
+  s'ouvre seule en ~4 s (« New update available! — Version: v1.0.35 /
+  Version code: 182 ») → `images/maj-dialogue.jpg` (65 691 o, SHA-256
+  `52e7e071…`) ; « Install update » → installeur Android « TwouichTV »
+  avec son icône → `images/maj-installeur.jpg` (51 105 o, SHA-256
+  `6c7ba0c9…`). Validation d'« INSTALLER » (focus vérifié à l'arbre) →
+  v1.0.35 installée (`lastUpdateTime` 22:23:50, `firstInstallTime`
+  2026-09-16 20:35:14 inchangé), `base.apk` relu = SHA `4570bcfa…` =
+  livrable. Relance : `FireTVMainActivity` seule, aucun dialogue après
+  16 s, `SELFTEST 31/31`. Détail et pièges de la télécommande :
+  `DEVICE-JOURNAL.md` § 8.34.
+- **Docs.** `EVOLUTIONS.md` n° 6 clos ; `memory.md`, `CREDITS.md`,
+  `DEVICE-JOURNAL.md` § 8.34. README inchangés : le splash et l'accueil
+  référencés gardent leurs captures ; les trois autres restent dans
+  `images/` sans être affichées.
 
 ## 27 décembre 2026 — v1.0.35 : URL Endymi0n74/TwouichTV dans l'APK (versionCode 182)
 

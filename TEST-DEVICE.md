@@ -16,9 +16,10 @@ La v1.0.35 fait pointer l'application vers le dépôt `Endymi0n74/TwouichTV` : i
 inchangés. Vérification : installée par-dessus la v1.0.34 (données et session Twitch conservées,
 `firstInstallTime` inchangé), octets installés = livrable, self-test 31/31 (sonde puis lancement),
 page À propos et politique de confidentialité au lien `TwouichTV` dans l'APK installé, aucune
-trace de l'ancienne URL. Mise à jour automatique non rejouée : la v1.0.35 est la dernière annoncée
-(182 = version installée, aucun dialogue attendu ; parcours 181 → 182 à observer). Détail :
-`DEVICE-JOURNAL.md` § 8.33.
+trace de l'ancienne URL. Parcours de mise à jour observé le 27/12 : rétrogradation en v1.0.34,
+`UpdateActivity` ouverte seule (« Version: v1.0.35 / Version code: 182 »), installeur « TwouichTV »,
+installation par l'app (octets installés = livrable, `firstInstallTime` inchangé, self-test 31/31
+au relancement, aucun dialogue ne revient). Détail : `DEVICE-JOURNAL.md` § 8.33 et § 8.34.
 
 ## Par objectif — la commande et sa section
 

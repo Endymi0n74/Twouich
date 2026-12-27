@@ -2671,3 +2671,59 @@ Build `4570bcfa…` (`dist/Twouich_v1.0.35.apk`, 11 235 074 o, versionCode 182,
   installé), dialogue de mise à jour 181 → 182 (release pas encore publiée
   à la mesure).
 
+### 8.34 Captures README sur la Freebox POP : réglage d'accent TwouichTV et mise à jour 181 → 182 par l'app (27/12/2026)
+
+Appareil : **Freebox Player POP** (`fbx8am`, Android 10 / API 29,
+1920×1080 à 320 dpi, `192.168.1.24:5555`), v1.0.35 (182) installée
+(`lastUpdateTime` 2026-12-27 21:31:07, `firstInstallTime` 2026-09-16
+20:35:14). Captures refaites pour `images/` : PNG 1920×1080 réduits en
+JPEG 1280×720 (qualité 88) comme les autres.
+
+- **Réglage d'accent (v1.0.35).** Accueil (focus « Followed (2) ») →
+  BAS ×4 → « Settings » (en-tête) → valider → rangée horizontale des
+  tuiles (Refresh, Settings, Preview audio, endymi0n, Logout, About,
+  Changelog, Privacy policy) → DROITE ×1 → tuile « Settings » → valider
+  (`SettingsActivity`, liste verticale à droite) → « General settings » →
+  BAS ×5 → « Accent color » (résumé « TwouichTV ») → valider : panneau
+  « Accent color » avec la liste des accents, RadioButton « TwouichTV »
+  coché en tête (puis Blue, A familiar looking shade of purple, Green,
+  Plastic pink, Orange, Yellow), accueil violet et aperçu du direct
+  (Niniste) à gauche. Capture → `images/reglage-accent-twouich.jpg`
+  (95 522 o). Retour : BACK ×3 puis HOME.
+- **Rétrogradation volontaire.** `adb install -r -d dist/Twouich_v1.0.34.apk`
+  (SHA `37327b3a…`) → `Success` ; `versionCode=181 versionName=v1.0.34`,
+  `firstInstallTime` inchangé (2026-09-16 20:35:14), `lastUpdateTime`
+  2026-12-27 22:19:08 ; données et session conservées.
+- **Dialogue de mise à jour (v1.0.34 → v1.0.35).** Lancement à froid
+  (`monkey`) : `UpdateActivity` s'ouvre seule en ~4 s —
+  « New update available! », « Version: v1.0.35 / Version code: 182 »,
+  « Changelog » (focus initial), « Install update », « Cancel » ; accueil
+  TwouichTV violet à gauche. Capture → `images/maj-dialogue.jpg`
+  (65 691 o). La v1.0.34 porte encore l'ancienne URL `Endymi0n74/Twouich`
+  (redirigée par GitHub) : le dialogue s'ouvre et l'APK se télécharge
+  depuis la release v1.0.35.
+- **Installeur système.** BAS ×1 (focus « Install update ») → valider :
+  l'app télécharge l'APK et ouvre `PackageInstallerActivity` en ~3 s —
+  icône et titre « TwouichTV », « Voulez-vous mettre à jour cette
+  application ? Vos données actuelles ne seront pas perdues. »,
+  ANNULER / INSTALLER. Capture → `images/maj-installeur.jpg` (51 105 o).
+- **Pièges de la télécommande.** Dans l'installeur, le focus est d'abord
+  sur le panneau (`ScrollView`), sans bouton marqué actif ; CENTER ne fait
+  rien. DROITE amène le focus sur un bouton, dont l'identité doit être lue
+  dans l'arbre (`focused="true"`) avant de valider : un premier essai a
+  validé ANNULER, ce qui rend la main au dialogue sans rien installer. Au
+  retour du dialogue, le focus reste sur « Install update » (un BAS
+  supplémentaire tombe sur « Cancel » et referme le dialogue).
+- **Mise à jour installée par l'app.** Focus sur INSTALLER vérifié →
+  CENTER → `InstallInstalling`, puis `InstallSuccess` :
+  `versionCode=182 versionName=v1.0.35`, `lastUpdateTime=2026-12-27
+  22:23:50`, `firstInstallTime` 2026-09-16 20:35:14 inchangé. `base.apk`
+  relu : SHA-256
+  `4570bcfaccfef51391811f932f4651aae519e5770aa14b094704c5846b908ccd` =
+  `dist/Twouich_v1.0.35.apk`.
+- **Relance et état final.** `force-stop` puis lancement à froid :
+  `FireTVMainActivity` seule, aucune `UpdateActivity` après 16 s,
+  `SELFTEST 31/31 verifications, flux filtre : 328 octets` (22:24:17),
+  0 `FATAL EXCEPTION`. HOME (lanceur Freebox au premier plan),
+  `/sdcard/ui.xml` retiré.
+

@@ -76,24 +76,29 @@ pas. Le dépôt GitHub et les releases s'appellent **TwouichTV** depuis le
   local sont identiques (SHA-256 `4570bcfa…`, 11 235 074 o), avec
   `changelog.html` (2 077 o). La v1.0.34 (181) reste publiée.
 - `update.json` et les README (FR et EN) décrivent **v1.0.35** : bloc
-  d'installation vers l'asset de la release, section Nouveautés régénérée ;
-  les captures `images/splash-twouich.jpg` et `images/accueil-twouich.jpg`
-  restent celles refaites sur la Freebox Pop en v1.0.34 (mot-symbole
-  `TWOUICHTV`, accueil violet).
+  d'installation vers l'asset de la release, section Nouveautés régénérée.
+  Captures `images/` toutes refaites sur la Freebox Pop : splash et accueil
+  en v1.0.34 (mot-symbole `TWOUICHTV`, accueil violet) ; réglage d'accent
+  (`reglage-accent-twouich.jpg`, liste « Accent color » avec « TwouichTV »
+  coché) et parcours de mise à jour (`maj-dialogue.jpg`, v1.0.35 code 182 ;
+  `maj-installeur.jpg`, « TwouichTV ») en v1.0.35. Les README n'affichent
+  que le splash et l'accueil.
 - Tags : `v1.0.35`, `v1.0.34`, `v1.0.33`, `v1.0.31`, `v1.0.30`, `v1.0.29`,
   `v1.0.28`, `v1.0.26`, `v1.0.25`. `v1.0.25` reste volontairement : miroir
   de l'APK amont du repli.
 - Appareils : la v1.0.35 est vérifiée sur la Freebox Player POP (Android 10)
   le 27/12 (installée par-dessus la v1.0.34, self-test 31/31, octets
-  installés = livrable, URL `TwouichTV` dans l'APK installé) —
-  `DEVICE-JOURNAL.md` § 8.33. La v1.0.34 reste la référence de la campagne
-  complète : installée par-dessus la v1.0.31 (données et session Twitch
-  conservées), octets installés = livrable (SHA `37327b3a…`), self-test 31/31
-  (sonde puis lancement), interface TV et pages TwouichTV, deux captures de
-  5 min (147 + 150 playlists, 0 erreur, 0 marqueur inconnu, aucune pub
-  servie). Aucune coupure pub réelle observée ; mise à jour automatique non
-  rejouée (à la mesure, la v1.0.34 était la dernière annoncée : 181 = version
-  installée) ; pas de test sur émulateur pour la v1.0.34. Détail :
+  installés = livrable, URL `TwouichTV` dans l'APK installé —
+  `DEVICE-JOURNAL.md` § 8.33 ; puis mise à jour 181 → 182 par l'app
+  elle-même depuis la v1.0.34, `firstInstallTime` inchangé, `base.apk` =
+  livrable, self-test 31/31 au relancement — § 8.34). La v1.0.34 reste la
+  référence de la campagne complète : installée par-dessus la v1.0.31
+  (données et session Twitch conservées), octets installés = livrable (SHA
+  `37327b3a…`), self-test 31/31 (sonde puis lancement), interface TV et
+  pages TwouichTV, deux captures de 5 min (147 + 150 playlists, 0 erreur,
+  0 marqueur inconnu, aucune pub servie). Aucune coupure pub réelle
+  observée ; mise à jour automatique rejouée le 27/12 (181 → 182 par l'app,
+  § 8.34) ; pas de test sur émulateur pour la v1.0.34. Détail :
   `DEVICE-JOURNAL.md` § 8.32.
 
 ## Architecture
@@ -264,11 +269,11 @@ Liste détaillée (bénéfice, risque TV, ampleur) : `EVOLUTIONS.md`. Rien
 n'y est implémenté : fin des imports `*`, constantes smali rapprochées de
 leur module, garde-fou des chiffres de la doc, fausse fixture `java`,
 validation sur appareil de la version TV seule (v1.0.34 et v1.0.35 faites
-sur la Freebox Pop le 27/12 ; restent nom sous l'icône, émulateur, coupure
-pub réelle, mise à jour 181 → 182 depuis la v1.0.35), rafraîchissement des
-captures `images/` restantes
-(`reglage-accent-twouich.jpg`, `maj-*`), en-tête d'archive pour
-`DEVICE-JOURNAL.md` (mesures de la version téléphone retirée).
+sur la Freebox Pop le 27/12, mise à jour 181 → 182 par l'app comprise ;
+restent nom sous l'icône, émulateur, coupure pub réelle), en-tête d'archive
+pour `DEVICE-JOURNAL.md` (mesures de la version téléphone retirée). Les
+captures `images/` sont toutes refaites (splash, accueil, réglage d'accent,
+`maj-*`).
 
 ## Ressources
 
