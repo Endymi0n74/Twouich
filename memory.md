@@ -160,8 +160,9 @@ pas ce tableau.
   et v1.0.34 (conformes) et échoue sur v1.0.32, jamais publiée (404 attendu) ;
   `--scope release` 1/1 ; `--scope radar` 1/1.
 - **Compteurs observés** (27/12, v1.0.35, URL TwouichTV dans l'APK ; le
-  reste mesure la suite inchangée) : smali 32/32 ; sync-readme 35/35 (dont le
-  contrôle des images locales des README) ; update
+  reste mesure la suite inchangée) : smali 32/32 ; sync-readme 34/34 (dont le
+  contrôle des images locales des README, aussi porté par --check de
+  patch/sync-readme.py) ; update
   26/26 avec `work/decoded` (15/15 sans arbre) ; Vaft 20/20 ; chemins 77/77 ;
   `test_run_tests_check` 33/33 ; `test_clean_work` 73/73 ; `test_analyzer`
   20/20 ; `test_radar` 10/10 ; `test_brand` OK ; `test_apk` 34 ✅ sans

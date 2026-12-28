@@ -25,7 +25,26 @@ téléphone, renommage en TwouichTV ; v1.0.34 publiée le 27/12 ; dépôt et
 releases renommés en TwouichTV ; v1.0.35 embarque l'URL TwouichTV ; captures
 README refaites et mise à jour 181 → 182 par l'app sur la Freebox ;
 captures ajoutées aux README ; contrôle des images locales README dans
-`test_sync_readme`).
+`test_sync_readme` et dans `--check` de `sync-readme.py`).
+
+## 27 décembre 2026 — contrôle des images locales aussi dans sync-readme.py --check
+
+Reprise de la demande du 27/12 : le contrôle des images locales est porté
+par `test_sync_readme.py` ET par `--check` de `patch/sync-readme.py`, pour
+que la CI le couvre dans les deux tests.
+
+- **Source unique.** `patch/sync-readme.py` expose `IMAGE_RE`,
+  `local_images()` et `image_problems()` ; `check()` (mode `--check`)
+  rejette une image locale absente du disque et une liste de images
+  différente entre `README.md` et `README.en.md` (même ordre exigé).
+  Le test `test_sync_readme.py` réutilise ces helpers au lieu de les
+  dupliquer. Le contrôle reste à 34/34.
+- **Résultat.** `python patch/sync-readme.py --check` vert sur les README
+  réels (5 images, même liste FR/EN) ; `python patch/tests/test_sync_readme.py`
+  34/34 ; `check-secrets.py` 0 secret ; `run_tests.py --check` vert.
+- **Note.** Les helpers de `patch/sync-readme.py` vérifient aussi les
+  README passés à `check()` (tests synthétiques sans image locale : aucune
+  régression).
 
 ## 27 décembre 2026 — contrôle des images locales des README dans test_sync_readme
 
@@ -44,9 +63,8 @@ liste, puis relance le test. »
   cas positifs : chemins cohérents, images distantes ignorées, syntaxes
   titre et chevrons. Sur les README réels : 5 images locales, présentes et
   dans le même ordre en FR et EN.
-- **Résultat.** `test_sync_readme.py` : 35/35 (27 avant) ; `sync-readme.py
-  --check` vert ; `check-secrets.py` 0 secret. Travail laissé sur disque,
-  non commité (AGENTS.md § 2.1).
+- **Résultat.** `test_sync_readme.py` : 34/34 (27 avant) ; `sync-readme.py
+  --check` vert ; `check-secrets.py` 0 secret. Travail commité sous `e7b33e3`.
 
 ## 27 décembre 2026 — les trois captures refaites ajoutées aux README FR et EN
 
