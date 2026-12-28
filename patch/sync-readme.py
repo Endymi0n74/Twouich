@@ -39,10 +39,11 @@
 #      images, reformulations) ne sont jamais réécrites — la v1.0.1 du
 #      README contient par exemple une capture que le CHANGELOG n'a pas,
 #      et les mentions v1.0.16 des « Fonctionnalités » sont légitimes.
-#   6. chaque image locale citée en Markdown `![…](…)` dans les deux
-#      README existe sur disque (chemin relatif à la racine du dépôt) et
-#      README.md et README.en.md citent la même liste d'images locales
-#      (même ordre ; images distantes et `data:` ignorées).
+#   6. chaque image locale citée en Markdown `![…](…)` ou en HTML
+#      `<img src=…>` dans les deux README existe sur disque (chemin
+#      relatif à la racine du dépôt) et README.md et README.en.md
+#      citent la même liste d'images locales (même ordre ; images
+#      distantes et `data:` ignorées).
 #
 # Mode `sync` (défaut)  : corrige les blocs de liens, insère les sections
 #                         manquantes et régénère la section « Nouveautés »
@@ -107,6 +108,17 @@ EN_SECTION_RE = re.compile(r"^## What's new in (v[0-9][\w.]*)")
 # Images Markdown en ligne : `![titre](cible)` ; la cible peut être entre
 # chevrons (`<…>`) ou entre parenthèses, avec ou sans espaces.
 IMAGE_RE = re.compile(r"!\[[^\]]*\]\(\s*(?:<([^>]+)>|([^)\s]+))")
+
+# Images HTML : balise `<img …>` (casse indifférente) et son attribut `src`
+# (guillemets doubles, simples, ou sans guillemets ; les autres attributs
+# sont ignorés ; `data-src` n'est pas pris pour `src`). La balise accepte
+# `>` à l'intérieur d'un attribut entre guillemets (ex. `alt="a > b"`).
+HTML_IMG_RE = re.compile(
+    r"""<img(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>""", re.IGNORECASE
+)
+HTML_SRC_RE = re.compile(
+    r"""(?<![\w-])src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))""", re.IGNORECASE
+)
 
 # Traduction anglaise de la section « Nouveautés », une entrée par release.
 # Le script ne traduit pas : la prose est déclarée ICI une seule fois par
@@ -928,17 +940,32 @@ def version_positions(lines: list[str]) -> list[tuple[int, str]]:
 
 
 def local_images(lines: list[str]) -> list[str]:
-    """Chemins locaux des images Markdown en ligne, dans l'ordre (URL ignorées)."""
+    """Chemins locaux des images Markdown `![…](…)` et HTML `<img src=…>`,
+    dans l'ordre d'apparition (URL distantes ignorées)."""
+    text = "\n".join(lines)
+    found: list[tuple[int, str]] = []
+    tags = list(HTML_IMG_RE.finditer(text))
+    tag_spans = [(tag.start(), tag.end()) for tag in tags]
+    for match in IMAGE_RE.finditer(text):
+        # Une syntaxe Markdown dans un attribut HTML n'est pas une image.
+        if any(s <= match.start() < e for s, e in tag_spans):
+            continue
+        found.append((match.start(), match.group(1) or match.group(2)))
+    for tag in tags:
+        src = HTML_SRC_RE.search(tag.group(0))
+        if not src:
+            continue
+        target = next(g for g in src.groups() if g is not None).strip()
+        if target:
+            found.append((tag.start(), target))
     images: list[str] = []
-    for line in lines:
-        for match in IMAGE_RE.finditer(line):
-            target = match.group(1) or match.group(2)
-            is_remote = target.startswith("//") or bool(
-                re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", target)
-            )
-            if is_remote:
-                continue
-            images.append(target)
+    for _, target in sorted(found, key=lambda item: item[0]):
+        is_remote = target.startswith("//") or bool(
+            re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", target)
+        )
+        if is_remote:
+            continue
+        images.append(target)
     return images
 
 

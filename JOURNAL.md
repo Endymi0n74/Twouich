@@ -27,6 +27,35 @@ README refaites et mise à jour 181 → 182 par l'app sur la Freebox ;
 captures ajoutées aux README ; contrôle des images locales README dans
 `test_sync_readme` et dans `--check` de `sync-readme.py`).
 
+## 28 décembre 2026 — images HTML `<img src=…>` dans le contrôle des README
+
+Demande : « Étends le contrôle des images des README aux balises HTML
+`<img src=…>` : une image HTML absente du disque ou citée d'un seul côté
+doit aussi faire échouer test_sync_readme et sync-readme.py --check. »
+
+- **Contrôle étendu** (`patch/sync-readme.py`). `local_images()` lit aussi
+  les balises `<img … src=…>` : casse indifférente, `src` entre guillemets
+  doubles, simples ou sans guillemets, autres attributs ignorés (`data-src`
+  n'est pas confondu avec `src`) ; images Markdown et HTML mêlées restent
+  dans l'ordre d'apparition ; URL distantes (`http(s):`, `//`, `data:`)
+  ignorées comme avant. `image_problems()` et `check()` (règle 6) héritent
+  du contrôle : image HTML absente du disque ou citée d'un seul côté →
+  `--check` rouge (code 1). En-tête du module mis à jour.
+- **Tests** (`patch/tests/test_sync_readme.py`). Syntaxes HTML (casse,
+  guillemets, sans guillemets, `data-src`, `>` dans un attribut antérieur,
+  espaces autour du `src`, Markdown dans un attribut sans image fantôme),
+  ordre Markdown+HTML, image HTML absente des deux README, citée seulement
+  en FR, seulement en EN, et trois cas via `--check` (image HTML absente
+  sur les README réels, HTML citée seulement en FR sur les README réels,
+  HTML existante citée seulement en FR via un arbre temporaire et le
+  paramètre `root`). `run_check()` transmet `root`. 48/48 (36 avant).
+- **Audit.** Balise `<img …>` consciente des guillemets (`alt="a > b"`
+  avant `src` n'occulte plus l'image), `src` détouré de ses espaces, et
+  syntaxe Markdown dans un attribut HTML ignorée (pas d'image fantôme).
+- **Résultat.** `test_sync_readme.py` 48/48 ; `sync-readme.py --check` vert
+  (v1.0.35, publiée ; les README réels n'ont aucune balise `<img>`) ;
+  `check-secrets.py` 0 secret ; `run_tests.py --check` vert (23 entrées).
+
 ## 28 décembre 2026 — contrôle des images locales commité (11ff127), audit appliqué (463d521)
 
 Les deux fichiers restés modifiés (contrôle des images locales dans
@@ -64,6 +93,8 @@ que la CI le couvre dans les deux tests.
 - **Résultat.** `python patch/sync-readme.py --check` vert sur les README
   réels (5 images, même liste FR/EN) ; `python patch/tests/test_sync_readme.py`
   34/34 ; `check-secrets.py` 0 secret ; `run_tests.py --check` vert.
+- **Commit et CI.** Commit `337a813` poussé sur `master` ; CI run
+  `52196718462` : 99 vérifications passées, 0 échec.
 - **Note.** Les helpers de `patch/sync-readme.py` vérifient aussi les
   README passés à `check()` (tests synthétiques sans image locale : aucune
   régression).

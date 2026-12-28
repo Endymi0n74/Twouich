@@ -10,11 +10,12 @@ Teste le générateur `patch/sync-readme.py` sans toucher aux README réels :
   - --check refuse une URL de release pour une version non publiée (FR et EN),
     et refuse la phrase locale quand la version est publiée (FR et EN) ;
   - version_positions lit la version dans les deux formes de ligne ;
-  - chaque image locale citée en Markdown `![…](…)` dans les README existe
-    sur disque et README.md et README.en.md citent la même liste (images
-    distantes ignorées ; absente, manquante d'un côté ou ordre différent →
-    écart signalé) — le même contrôle est porté par --check de
-    patch/sync-readme.py (source de vérité des helpers).
+  - chaque image locale citée en Markdown `![…](…)` ou en HTML
+    `<img src=…>` dans les README existe sur disque et README.md et
+    README.en.md citent la même liste (images distantes ignorées ; absente,
+    manquante d'un côté ou ordre différent → écart signalé) — le même
+    contrôle est porté par --check de patch/sync-readme.py (source de
+    vérité des helpers).
   - les README réels restent verts, sans URL de release hors publication, et
     leurs images locales existent avec la même liste en FR et EN.
 
@@ -60,10 +61,11 @@ def synthetic_readme(entry: dict) -> tuple[list[str], list[str]]:
     return fr, en
 
 
-def run_check(fr_lines: list[str], en_lines: list[str], entries: list[dict]) -> tuple[int, str]:
+def run_check(fr_lines: list[str], en_lines: list[str], entries: list[dict],
+              root: pathlib.Path = ROOT) -> tuple[int, str]:
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
-        code = sync.check(fr_lines, en_lines, entries)
+        code = sync.check(fr_lines, en_lines, entries, root)
     return code, buffer.getvalue()
 
 
@@ -245,6 +247,58 @@ with tempfile.TemporaryDirectory() as tmp:
                    ["![A](images/splash-twouich.jpg)", "![A](images/splash-twouich.jpg)"],
                    ["![A](images/splash-twouich.jpg)"], ROOT)),
            "même chemin deux fois en FR, une fois en EN → nombre d'occurrences signalé")
+    expect(sync.local_images([
+               '<img src="images/splash-twouich.jpg" alt="Splash">',
+               "<IMG SRC='images/accueil-twouich.jpg'>",
+               "<img alt=x src=images/maj-dialogue.jpg>",
+               '<img src="https://example.org/badge.svg">',
+               "<img src='//example.org/b.svg'>",
+           ]) == ["images/splash-twouich.jpg", "images/accueil-twouich.jpg",
+                  "images/maj-dialogue.jpg"],
+           "images HTML <img src=…> : guillemets doubles/simples/sans, casse et attributs reconnus ; URL ignorées")
+    expect(sync.local_images(
+               ['<img data-src="images/foo.jpg" src="images/splash-twouich.jpg">'])
+           == ["images/splash-twouich.jpg"],
+           "attribut data-src ignoré : seul src compte")
+    expect(sync.local_images(['<img alt="a > b" src="images/splash-twouich.jpg">'])
+           == ["images/splash-twouich.jpg"],
+           "balise HTML avec « > » dans un attribut antérieur : src toujours lu")
+    expect(sync.local_images(['<img src=" images/splash-twouich.jpg ">'])
+           == ["images/splash-twouich.jpg"],
+           "src entre guillemets avec espaces autour : chemin normalisé")
+    expect(sync.local_images(
+               ['<img alt="![x](images/fantome.jpg)" src="images/splash-twouich.jpg">'])
+           == ["images/splash-twouich.jpg"],
+           "syntaxe Markdown dans un attribut HTML : pas d'image fantôme")
+    expect(sync.local_images([
+               '![A](images/splash-twouich.jpg) <img src="images/accueil-twouich.jpg"> '
+               '![B](images/maj-dialogue.jpg)'])
+           == ["images/splash-twouich.jpg", "images/accueil-twouich.jpg",
+               "images/maj-dialogue.jpg"],
+           "images Markdown et HTML mêlées : ordre d'apparition conservé")
+    html_missing = sync.image_problems(
+        ['<img src="images/absent.jpg">'], ['<img src="images/absent.jpg">'], ROOT)
+    expect(len(html_missing) == 2
+           and all("absente du disque" in p and "images/absent.jpg" in p
+                   for p in html_missing),
+           "image HTML absente du disque → écart signalé dans chaque README")
+    expect(any("FR seulement" in p and "images/maj-dialogue.jpg" in p
+               for p in sync.image_problems(
+                   ['<img src="images/maj-dialogue.jpg">'], [], ROOT)),
+           "image HTML citée seulement en FR → listes différentes signalées")
+    expect(any("EN seulement" in p and "images/maj-installeur.jpg" in p
+               for p in sync.image_problems(
+                   [], ['<img src="images/maj-installeur.jpg">'], ROOT)),
+           "image HTML citée seulement en EN → listes différentes signalées")
+    html_root = pathlib.Path(tmp) / "html-root"
+    (html_root / "images").mkdir(parents=True)
+    (html_root / "images" / "capture-html.jpg").write_bytes(b"jpg")
+    html_syn_fr, html_syn_en = synthetic_readme(entry_local)
+    code, output = run_check(html_syn_fr + ['<img src="images/capture-html.jpg">'],
+                             html_syn_en, [entry_local], html_root)
+    expect(code == 1 and "FR seulement" in output
+           and "images/capture-html.jpg" in output,
+           "image HTML existante citée seulement en FR → --check rouge (code 1)")
 
     # ── 9. README réels : --check reste vert, aucune URL hors publication ────
     sync.UPDATE_JSON_PATH = ROOT / "update.json"
@@ -278,6 +332,17 @@ with tempfile.TemporaryDirectory() as tmp:
     code, output = run_check(fr_real, en_order, entries)
     expect(code == 1 and "ordre différent" in output,
            "même image dans un autre ordre → --check rouge (code 1)")
+    fr_html_absent = fr_real + ['<img src="images/absent.jpg" alt="Absent">']
+    en_html_absent = en_real + ['<img src="images/absent.jpg" alt="Absent">']
+    code, output = run_check(fr_html_absent, en_html_absent, entries)
+    expect(code == 1 and "absente du disque" in output
+           and "images/absent.jpg" in output,
+           "image HTML absente du disque → --check rouge (code 1)")
+    fr_html_only = fr_real + ['<img src="images/html-seule.jpg">']
+    code, output = run_check(fr_html_only, en_real, entries)
+    expect(code == 1 and "FR seulement" in output
+           and "images/html-seule.jpg" in output,
+           "image HTML citée seulement en FR → --check rouge (code 1)")
     if not sync.is_published(newest_real):
         real_url = (f"https://github.com/{sync.REPO}/releases/download/{newest_real}/"
                     f"Twouich_{newest_real}.apk")
