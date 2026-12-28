@@ -13,7 +13,8 @@ Teste le générateur `patch/sync-readme.py` sans toucher aux README réels :
   - chaque image locale citée en Markdown `![…](…)` dans les README existe
     sur disque et README.md et README.en.md citent la même liste (images
     distantes ignorées ; absente, manquante d'un côté ou ordre différent →
-    écart signalé) ;
+    écart signalé) — le même contrôle est porté par --check de
+    patch/sync-readme.py (source de vérité des helpers).
   - les README réels restent verts, sans URL de release hors publication, et
     leurs images locales existent avec la même liste en FR et EN.
 
@@ -28,7 +29,6 @@ import importlib.util
 import io
 import json
 import pathlib
-import re
 import sys
 import tempfile
 
@@ -65,40 +65,6 @@ def run_check(fr_lines: list[str], en_lines: list[str], entries: list[dict]) -> 
     with contextlib.redirect_stdout(buffer):
         code = sync.check(fr_lines, en_lines, entries)
     return code, buffer.getvalue()
-
-
-IMAGE_RE = re.compile(r"!\[[^\]]*\]\(\s*(?:<([^>]+)>|([^)\s]+))")
-
-
-def local_images(lines: list[str]) -> list[str]:
-    """Chemins locaux des images Markdown en ligne, dans l'ordre (URL ignorées)."""
-    images: list[str] = []
-    for line in lines:
-        for match in IMAGE_RE.finditer(line):
-            target = match.group(1) or match.group(2)
-            if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", target) or target.startswith("//"):
-                continue
-            images.append(target)
-    return images
-
-
-def image_problems(fr_lines: list[str], en_lines: list[str], root: pathlib.Path) -> list[str]:
-    """Écarts d'images : fichier local absent, ou listes FR et EN différentes."""
-    fr, en = local_images(fr_lines), local_images(en_lines)
-    out: list[str] = []
-    for name, images in (("README.md", fr), ("README.en.md", en)):
-        for target in images:
-            if not (root / target).is_file():
-                out.append(f"{name} : image locale absente du disque : {target}")
-    if fr != en:
-        only_fr = [t for t in fr if t not in en]
-        only_en = [t for t in en if t not in fr]
-        if only_fr or only_en:
-            detail = f"FR seulement : {only_fr or 'aucune'} ; EN seulement : {only_en or 'aucune'}"
-        else:
-            detail = "même contenu, ordre différent"
-        out.append(f"README.md et README.en.md ne citent pas la même liste d'images locales ({detail})")
-    return out
 
 
 entries = sync.parse_changelog(sync.CHANGELOG_PATH.read_text(encoding="utf-8"))
@@ -258,25 +224,13 @@ with tempfile.TemporaryDirectory() as tmp:
     # ── 8. Images locales : présentes sur disque, même liste FR et EN ────────
     img_fr = ["![Splash](images/splash-twouich.jpg)", "![Accueil](images/accueil-twouich.jpg)"]
     img_en = ["![Splash](images/splash-twouich.jpg)", "![Home](images/accueil-twouich.jpg)"]
-    expect(image_problems(img_fr, img_en, ROOT) == [],
+    expect(sync.image_problems(img_fr, img_en, ROOT) == [],
            "images locales présentes et mêmes chemins FR/EN : aucun écart")
-    missing = image_problems(img_fr + ["![Absent](images/absent.jpg)"], img_en, ROOT)
-    expect(any("absente du disque" in p and "images/absent.jpg" in p for p in missing),
-           "image locale absente du disque → écart signalé")
-    only_fr_img = image_problems(img_fr + ["![Capture](images/maj-dialogue.jpg)"], img_en, ROOT)
-    expect(any("FR seulement" in p and "images/maj-dialogue.jpg" in p for p in only_fr_img),
-           "image citée seulement en FR → listes différentes signalées")
-    only_en_img = image_problems(img_fr, img_en + ["![Capture](images/maj-installeur.jpg)"], ROOT)
-    expect(any("EN seulement" in p and "images/maj-installeur.jpg" in p for p in only_en_img),
-           "image citée seulement en EN → listes différentes signalées")
-    reordered = image_problems(img_fr, list(reversed(img_en)), ROOT)
-    expect(any("ordre différent" in p for p in reordered),
-           "même image dans un autre ordre → listes différentes signalées")
-    expect(image_problems(
+    expect(sync.image_problems(
                ["![CI](https://example.org/badge.svg)", "![Badge](//example.org/b.svg)"],
                [], ROOT) == [],
            "les images distantes (URL) ne comptent pas comme images locales")
-    expect(local_images(["![Accueil](images/accueil-twouich.jpg \"titre\")",
+    expect(sync.local_images(["![Accueil](images/accueil-twouich.jpg \"titre\")",
                          "![Chemin](<images/foo bar.jpg>)"])
            == ["images/accueil-twouich.jpg", "images/foo bar.jpg"],
            "images Markdown en ligne : titre entre guillemets et chemin entre chevrons reconnus")
@@ -288,12 +242,31 @@ with tempfile.TemporaryDirectory() as tmp:
     en_real = sync.README_EN_PATH.read_text(encoding="utf-8").replace("\r\n", "\n").split("\n")
     code, output = run_check(fr_real, en_real, entries)
     expect(code == 0, "README FR et EN du dépôt alignés sur le CHANGELOG (--check vert)")
-    real_images = image_problems(fr_real, en_real, ROOT)
-    expect(not real_images,
-           "README réels : chaque image locale existe et FR/EN citent la même liste "
-           f"({len(local_images(fr_real))} images)")
-    for problem in real_images:
-        print(f"     {problem}")
+    # Cas négatifs via --check (code 1) sur les README réels.
+    fr_absent = [l.replace("images/splash-twouich.jpg", "images/absent.jpg")
+                 for l in fr_real]
+    code, output = run_check(fr_absent, en_real, entries)
+    expect(code == 1 and "absente du disque" in output
+           and "images/absent.jpg" in output,
+           "image locale absente du disque → --check rouge (code 1)")
+    en_drop = [l for l in en_real if "images/maj-installeur.jpg" not in l]
+    code, output = run_check(fr_real, en_drop, entries)
+    expect(code == 1 and "ne citent pas la même liste" in output
+           and "images/maj-installeur.jpg" in output,
+           "image citée seulement en FR → --check rouge (code 1)")
+    fr_drop = [l for l in fr_real if "images/maj-installeur.jpg" not in l]
+    code, output = run_check(fr_drop, en_real, entries)
+    expect(code == 1 and "EN seulement" in output
+           and "images/maj-installeur.jpg" in output,
+           "image citée seulement en EN → --check rouge (code 1)")
+    i_reg = next(i for i, l in enumerate(en_real)
+                    if "images/reglage-accent-twouich.jpg" in l)
+    i_maj = next(i for i, l in enumerate(en_real) if "images/maj-dialogue.jpg" in l)
+    en_order = list(en_real)
+    en_order[i_reg], en_order[i_maj] = en_order[i_maj], en_order[i_reg]
+    code, output = run_check(fr_real, en_order, entries)
+    expect(code == 1 and "ordre différent" in output,
+           "même image dans un autre ordre → --check rouge (code 1)")
     if not sync.is_published(newest_real):
         real_url = (f"https://github.com/{sync.REPO}/releases/download/{newest_real}/"
                     f"Twouich_{newest_real}.apk")

@@ -7,7 +7,7 @@
 # restés sur l'APK précédent, et — pire — le miroir anglais README.en.md
 # resté trois releases de retard sans que rien ne crie (le script ne
 # lisait que le README français). Ce script fait tenir le tout sous
-# cinq règles :
+# six règles :
 #
 #   1. le bloc « Télécharger/Download … / adb install -r … » de CHAQUE
 #      README (FR et EN) pointe l'APK de la version la PLUS RÉCENTE du
@@ -39,6 +39,10 @@
 #      images, reformulations) ne sont jamais réécrites — la v1.0.1 du
 #      README contient par exemple une capture que le CHANGELOG n'a pas,
 #      et les mentions v1.0.16 des « Fonctionnalités » sont légitimes.
+#   6. chaque image locale citée en Markdown `![…](…)` dans les deux
+#      README existe sur disque (chemin relatif à la racine du dépôt) et
+#      README.md et README.en.md citent la même liste d'images locales
+#      (même ordre ; images distantes et `data:` ignorées).
 #
 # Mode `sync` (défaut)  : corrige les blocs de liens, insère les sections
 #                         manquantes et régénère la section « Nouveautés »
@@ -99,6 +103,10 @@ EN_LINK_RE = re.compile(r"^(Download |Local, unpublished build)")
 # Sections possessées : la première est le titre FR, la seconde le titre EN.
 FR_SECTION_RE = re.compile(r"^## Nouveautés (v[0-9][\w.]*)")
 EN_SECTION_RE = re.compile(r"^## What's new in (v[0-9][\w.]*)")
+
+# Images Markdown en ligne : `![titre](cible)` ; la cible peut être entre
+# chevrons (`<…>`) ou entre parenthèses, avec ou sans espaces.
+IMAGE_RE = re.compile(r"!\[[^\]]*\]\(\s*(?:<([^>]+)>|([^)\s]+))")
 
 # Traduction anglaise de la section « Nouveautés », une entrée par release.
 # Le script ne traduit pas : la prose est déclarée ICI une seule fois par
@@ -919,6 +927,46 @@ def version_positions(lines: list[str]) -> list[tuple[int, str]]:
     return out
 
 
+def local_images(lines: list[str]) -> list[str]:
+    """Chemins locaux des images Markdown en ligne, dans l'ordre (URL ignorées)."""
+    images: list[str] = []
+    for line in lines:
+        for match in IMAGE_RE.finditer(line):
+            target = match.group(1) or match.group(2)
+            is_remote = target.startswith("//") or bool(
+                re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", target)
+            )
+            if is_remote:
+                continue
+            images.append(target)
+    return images
+
+
+def image_problems(fr_lines: list[str], en_lines: list[str], root: Path) -> list[str]:
+    """Écarts d'images : fichier local absent, ou listes FR et EN différentes."""
+    fr, en = local_images(fr_lines), local_images(en_lines)
+    out: list[str] = []
+    for name, images in (("README.md", fr), ("README.en.md", en)):
+        for target in images:
+            if not (root / target).is_file():
+                out.append(f"{name} : image locale absente du disque : {target}")
+    if fr != en:
+        only_fr = [t for t in fr if t not in en]
+        only_en = [t for t in en if t not in fr]
+        if only_fr or only_en:
+            detail = (
+                f"FR seulement : {only_fr or 'aucune'}"
+                f" ; EN seulement : {only_en or 'aucune'}"
+            )
+        else:
+            detail = "même contenu, ordre différent"
+        out.append(
+            f"README.md et README.en.md ne citent pas la même liste"
+            f" d'images locales ({detail})"
+        )
+    return out
+
+
 def check(
     fr_lines: list[str], en_lines: list[str], entries: list[dict]
 ) -> int:
@@ -1036,6 +1084,10 @@ def check(
                     f"{name} : version « {v or 'illisible'} » dans une position "
                     f"possédée au lieu de {newest} (une seule version par README)"
                 )
+
+    # Règle 6 : chaque image locale citée dans les README existe sur
+    # disque et README.md et README.en.md citent la même liste d'images.
+    problems.extend(image_problems(fr_lines, en_lines, ROOT))
 
     if problems:
         print("❌ README désynchronisé du CHANGELOG :")
