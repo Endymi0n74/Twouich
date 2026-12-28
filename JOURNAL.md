@@ -27,6 +27,28 @@ README refaites et mise à jour 181 → 182 par l'app sur la Freebox ;
 captures ajoutées aux README ; contrôle des images locales README dans
 `test_sync_readme` et dans `--check` de `sync-readme.py`).
 
+## 28 décembre 2026 — contrôle des images locales commité (11ff127), audit appliqué (463d521)
+
+Les deux fichiers restés modifiés (contrôle des images locales dans
+`--check` de `patch/sync-readme.py`) sont commités et poussés sous
+`11ff127` ; la CI run `52233608486` est verte (99/99 vérifications,
+`test_sync_readme.py` 34/34).
+
+- **Commit `11ff127`.** `patch/sync-readme.py` expose `IMAGE_RE`,
+  `local_images()` et `image_problems()`, appelés par `check()` (règle 6) ;
+  `test_sync_readme.py` réutilise ces helpers au lieu de les dupliquer et
+  exerce les cas négatifs via `--check` (code 1) : image absente du disque,
+  citée seulement en FR, seulement en EN, ordre différent.
+- **Audit (`463d521`).** `image_problems()` distingue « même chemins,
+  nombre d'occurrences différent » de « même contenu, ordre différent » ;
+  `check()` prend un paramètre `root` (défaut `ROOT`) pour tester un arbre
+  synthétique ; deux contrôles ajoutés : image absente des DEUX README au
+  même chemin (deux absences, pas d'écart de liste) et même chemin deux
+  fois en FR, une fois en EN (occurrences).
+- **Résultat.** `test_sync_readme.py` 36/36 ; `sync-readme.py --check`
+  vert (v1.0.35, publiée) ; `check-secrets.py` 0 secret ; `run_tests.py
+  --check` vert (23 entrées) ; CI relancée sur `origin/master`.
+
 ## 27 décembre 2026 — contrôle des images locales aussi dans sync-readme.py --check
 
 Reprise de la demande du 27/12 : le contrôle des images locales est porté
