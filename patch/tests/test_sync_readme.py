@@ -234,6 +234,17 @@ with tempfile.TemporaryDirectory() as tmp:
                          "![Chemin](<images/foo bar.jpg>)"])
            == ["images/accueil-twouich.jpg", "images/foo bar.jpg"],
            "images Markdown en ligne : titre entre guillemets et chemin entre chevrons reconnus")
+    both_missing = sync.image_problems(
+        ["![Absent](images/absent.jpg)"], ["![Absent](images/absent.jpg)"], ROOT)
+    expect(len(both_missing) == 2
+           and all("absente du disque" in p for p in both_missing)
+           and not any("ne citent pas la même liste" in p for p in both_missing),
+           "image absente des deux README au même chemin → deux absences, pas d'écart de liste")
+    expect(any("nombre d'occurrences différent" in p
+               for p in sync.image_problems(
+                   ["![A](images/splash-twouich.jpg)", "![A](images/splash-twouich.jpg)"],
+                   ["![A](images/splash-twouich.jpg)"], ROOT)),
+           "même chemin deux fois en FR, une fois en EN → nombre d'occurrences signalé")
 
     # ── 9. README réels : --check reste vert, aucune URL hors publication ────
     sync.UPDATE_JSON_PATH = ROOT / "update.json"

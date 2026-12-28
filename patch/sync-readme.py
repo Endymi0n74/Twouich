@@ -958,6 +958,8 @@ def image_problems(fr_lines: list[str], en_lines: list[str], root: Path) -> list
                 f"FR seulement : {only_fr or 'aucune'}"
                 f" ; EN seulement : {only_en or 'aucune'}"
             )
+        elif sorted(fr) != sorted(en):
+            detail = "même chemins, nombre d'occurrences différent"
         else:
             detail = "même contenu, ordre différent"
         out.append(
@@ -968,7 +970,8 @@ def image_problems(fr_lines: list[str], en_lines: list[str], root: Path) -> list
 
 
 def check(
-    fr_lines: list[str], en_lines: list[str], entries: list[dict]
+    fr_lines: list[str], en_lines: list[str], entries: list[dict],
+    root: Path = ROOT,
 ) -> int:
     """Mode --check : constate les écarts sur les DEUX README, ne touche à rien."""
     newest = entries[0]["version"]
@@ -1087,7 +1090,7 @@ def check(
 
     # Règle 6 : chaque image locale citée dans les README existe sur
     # disque et README.md et README.en.md citent la même liste d'images.
-    problems.extend(image_problems(fr_lines, en_lines, ROOT))
+    problems.extend(image_problems(fr_lines, en_lines, root))
 
     if problems:
         print("❌ README désynchronisé du CHANGELOG :")
